@@ -92,8 +92,16 @@ export default function App() {
     <>
       <header className="top">
         <div className="brand">
-          <span className="logo" aria-hidden="true">⏚</span>
-          <div><h1>TASER-EV</h1><p>Reliability simulator for EV electronics suppliers</p></div>
+          {/* logo: black car with a white T on its body, in a green circle */}
+          <svg className="logo" viewBox="0 0 48 48" aria-hidden="true">
+            <circle cx="24" cy="24" r="23" fill="#2fa04f" />
+            <path d="M8 30v-5c0-2 1.2-2.8 3-3.2l4-.9 4.2-5.2c.8-1 1.8-1.4 3-1.4h8.6c1.2 0 2.2.4 3 1.4l4 5.2 3.2.9c1.8.4 2.9 1.2 2.9 3.2v5c0 .8-.6 1.4-1.4 1.4H9.4c-.8 0-1.4-.6-1.4-1.4z" fill="#000" />
+            <circle cx="16" cy="31" r="4.2" fill="#000" stroke="#2fa04f" strokeWidth="1.6" />
+            <circle cx="33" cy="31" r="4.2" fill="#000" stroke="#2fa04f" strokeWidth="1.6" />
+            <rect x="12.5" y="11" width="24" height="4.6" fill="#fff" />
+            <rect x="22.2" y="11" width="4.6" height="26" fill="#fff" />
+          </svg>
+          <div><h1>TASER<span className="ev">-EV</span></h1><p>Reliability simulator for EV electronics suppliers</p></div>
         </div>
         <div className="top-actions">
           {MOCK && <span className="tag" title="Results are the example system's saved numbers (VITE_MOCK=1)">mock results</span>}

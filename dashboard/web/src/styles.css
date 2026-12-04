@@ -275,9 +275,10 @@ button.show-all { margin-top: 10px; }
 
 /* title bar */
 .top { background: var(--title); color: var(--title-ink); border-bottom: 3px solid var(--accent); padding: 8px 16px; }
-.brand h1 { font-size: 16px; letter-spacing: 0.02em; color: var(--title-ink); }
+.brand h1 { font-size: 21px; font-weight: 800; font-style: italic; letter-spacing: 0.1em; color: var(--title-ink); text-transform: uppercase; line-height: 1.1; }
+.brand h1 .ev { color: #6fe08f; }
 .brand p { color: #c9d8e8; }
-.logo { background: rgba(255,255,255,0.12); color: #fff; border-radius: 2px; width: 30px; height: 30px; }
+.logo { width: 34px; height: 34px; flex: none; background: none; border-radius: 50%; }
 .top button, .top select, .example-pick select { background: rgba(255,255,255,0.1); color: #fff; border: 1px solid rgba(255,255,255,0.35); border-radius: 2px; }
 .top select option { color: #000; }
 

@@ -106,6 +106,9 @@ py -3.13 -m venv .venv
 .venv/Scripts/python -m pytest
 ```
 
+The web dashboard (FastAPI + React on localhost) has its own set-up and run steps in
+[`dashboard/README.md`](dashboard/README.md).
+
 To regenerate the report results and figures:
 ```bash
 .venv/Scripts/python analysis/01_preliminary_results.py

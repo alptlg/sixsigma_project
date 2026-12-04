@@ -5,12 +5,13 @@
 # analysis/02_significance.py.
 
 import numpy as np
+from mizani.breaks import breaks_extended
 import pandas as pd
 from plotnine import (aes, annotate, coord_flip, element_blank, element_line, element_rect, element_text,
                       geom_abline, geom_col, geom_hline, geom_line, geom_linerange, geom_point,
-                      geom_pointrange, geom_ribbon, geom_text, ggplot, guide_legend, guides, labs,
+                      geom_pointrange, geom_ribbon, geom_step, geom_text, geom_tile, ggplot, guide_colorbar, guide_legend, guides, labs,
                       facet_wrap, position_dodge, scale_color_manual, scale_fill_manual, scale_shape_manual,
-                      scale_x_log10, scale_y_continuous, scale_y_log10, theme, theme_classic)
+                      scale_color_identity, scale_fill_gradient, scale_size_manual, scale_x_continuous, scale_x_discrete, scale_x_log10, scale_y_continuous, scale_y_log10, theme, theme_classic)
 
 from functions.library import SLOTS
 
@@ -323,3 +324,181 @@ def rd_fin1_recall(curve, path, k, fleet):
                          "Solid: estimate; dashed: every part at its 97.5th percentile failure rate")
          + theme_taser(8, 5, "y"))
     return save(p, path)
+
+
+# --- Dashboard (dashboard/design.md Section 6, served by POST /api/figures) -------------------------------
+# Same grammar as the report figures, drawn on the dashboard's panel colours (dark or light) and returned as
+# SVG text. Each takes the tables the API already computes (functions/scenarios.py); nothing is recomputed.
+
+# Dashboard figure colours, matching the page's engineering-desktop look (2026-12-04): a boxed white (or charcoal)
+# axes with a light grid, and the numerical-computing default line order (blue, orange, yellow-brown).
+DASH = {
+    "dark": {"surface": "#26292d", "ink": "#e8e8e8", "ink_2": "#a3a9b1", "grid": "#3a3f45", "box": "#8a9098",
+             "tiers": ["#4ea5f0", "#f08a4b", "#d9b84a"], "ok": "#5cc46f", "bad": "#ff6b6b",
+             "lines": ["#4ea5f0", "#f08a4b", "#d9b84a"]},
+    "light": {"surface": "#ffffff", "ink": "#1a1a1a", "ink_2": "#4d535b", "grid": "#e3e5e8", "box": "#4d535b",
+              "tiers": ["#0072bd", "#d95319", "#8a6d00"], "ok": "#1e7b34", "bad": "#c00000",
+              "lines": ["#0072bd", "#d95319", "#8a6d00"]},
+}
+
+
+def dash_theme(mode="dark", width=8, height=4.2, grid="x"):
+    """theme_classic() on the dashboard's panel colour with a full box around the axes (engineering-desktop look);
+    base size 11 pt so text stays readable on screen."""
+    c = DASH[mode]
+    t = theme_classic(base_size=11) + theme(
+        figure_size=(width, height), dpi=100,
+        plot_background=element_rect(fill=c["surface"], color=c["surface"]),
+        panel_background=element_rect(fill=c["surface"]),
+        legend_background=element_rect(fill=c["surface"]),
+        legend_key=element_rect(fill=c["surface"], color=c["surface"]),
+        axis_line=element_blank(), axis_ticks=element_line(color=c["box"]),
+        panel_border=element_rect(color=c["box"], fill=None, size=0.8),
+        axis_text=element_text(color=c["ink_2"], size=10), axis_title=element_text(color=c["ink"], size=11),
+        legend_position="top", legend_title=element_blank(), legend_text=element_text(color=c["ink"], size=10),
+        text=element_text(color=c["ink"]))
+    line = element_line(color=c["grid"], size=0.5)
+    if grid in ("x", "both"):
+        t += theme(panel_grid_major_x=line)
+    if grid in ("y", "both"):
+        t += theme(panel_grid_major_y=line)
+    return t
+
+
+def to_svg(p):
+    """The figure as SVG text (text drawn as paths, so it looks the same in every browser)."""
+    import io
+    buf = io.BytesIO()
+    p.save(buf, format="svg", verbose=False)
+    return buf.getvalue().decode("utf-8")
+
+
+TIER_LABELS = {1: "most reliable or tied", 2: "second group", 3: "third group or lower"}
+
+
+def dash_fig_a_rates(parts, target_fit, mode="dark", floor=1e-3):
+    """(a) FIT per vehicle (q x FIT) of every submitted part at its own operating temperature: estimate (dot),
+    95% interval (line), one-sided 95% maximum (|, the value checked against the target, A13), coloured by
+    the better-or-tied tier in its slot (E34). Dashed line: the target as a FIT. A lower bound of 0 (zero
+    failures) is drawn at the axis edge."""
+    c = DASH[mode]
+    d = parts.assign(label=parts["slot"].astype(str) + ": " + parts["manufacturer"].astype(str),
+                     lower_plot=parts["fit_per_vehicle_lower"].clip(lower=floor),
+                     tier=parts["reliability_tier"].clip(upper=3).map(TIER_LABELS))
+    d = slot_order(d, "label", "fit_per_vehicle_estimate", ascending=False)
+    tiers = [TIER_LABELS[k] for k in sorted(TIER_LABELS) if TIER_LABELS[k] in set(d["tier"])]
+    p = (ggplot(d, aes(x="label", color="tier"))
+         + geom_hline(yintercept=target_fit, linetype="dashed", color=c["bad"], size=0.6)
+         + geom_linerange(aes(ymin="lower_plot", ymax="fit_per_vehicle_upper"), size=1.1)
+         + geom_point(aes(y="fit_per_vehicle_estimate"), size=3)
+         + geom_point(aes(y="fit_per_vehicle_upper_one_sided"), shape="|", size=6)
+         + coord_flip() + scale_y_log10()
+         + scale_color_manual(values=dict(zip(TIER_LABELS.values(), c["tiers"])), limits=tiers)
+         + labs(x="", y=f"FIT per vehicle (log scale); dashed = target, {target_fit:,.0f} FIT")
+         + dash_theme(mode, 8, max(2.6, 0.9 + 0.42 * len(d)), "x"))
+    return p
+
+
+HEAT = {"dark": ("#2b2622", "#f5a25c"), "light": ("#fdf1e4", "#b4470e")}   # low / high FIT, one warm hue
+
+
+def dash_fig_b_heatmap(heat, columns, n_scenarios, mode="dark"):
+    """(b) Scenario x slot heatmap (rough-draft feedback A6): one row per scenario in the dashboard's order,
+    one column per slot. Colour = the part's FIT per vehicle on a log scale (darker / brighter = more
+    failures); the cell names the supplier. Last column: the system FIT (E37); a red outline marks a
+    scenario below the target (E38)."""
+    c = DASH[mode]
+    low, high = HEAT[mode]
+    d = heat.copy()
+    d["log_fit"] = np.log10(d["fit"].clip(lower=1e-3))
+    rows = list(dict.fromkeys(d["row"]))
+    d["row"] = pd.Categorical(d["row"], categories=rows[::-1], ordered=True)
+    d["column"] = pd.Categorical(d["column"], categories=columns, ordered=True)
+    lo, hi = float(d["log_fit"].min()), float(d["log_fit"].max())
+    mid = (lo + hi) / 2
+    strong = (d["log_fit"] > mid) if mode == "light" else (d["log_fit"] <= mid)
+    d["text_color"] = np.where(strong, "#ffffff", "#1b2128") if mode == "light" else np.where(strong, "#d9dfe6", "#1b2128")
+    fails = d[(d["kind"] == "system") & ~d["meets"]]
+    shown = len(rows)
+    p = (ggplot(d, aes(x="column", y="row"))
+         + geom_tile(aes(fill="log_fit"), color=c["surface"], size=1.2)
+         + geom_text(aes(label="label", color="text_color"), size=9)
+         + scale_fill_gradient(low=low, high=high, name="FIT per vehicle",
+                               labels=lambda v: [f"{10 ** x:,.0f}" if x >= 1 else f"{10 ** x:.2g}" for x in v])
+         + scale_color_identity()
+         + scale_x_discrete(labels=lambda v: [x.replace(" ", "\n") for x in v])   # two-word names on two lines
+         + guides(fill=guide_colorbar(display="rectangles", nbin=12))   # a few blocks, not thousands of paths
+         + labs(x="", y="", caption=(f"First {shown} of {n_scenarios:,} scenarios" if shown < n_scenarios else ""))
+         + dash_theme(mode, 8, 1.3 + 0.32 * shown, "none")
+         + theme(axis_line=element_blank(), axis_ticks=element_blank(), legend_position="right",
+                 legend_title=element_text(color=c["ink"], size=10),
+                 plot_caption=element_text(color=c["ink_2"], size=9)))
+    if len(fails):
+        p += geom_tile(data=fails, fill="none", color=c["bad"], size=1.4, width=0.9, height=0.84)   # one box per cell
+    return p
+
+
+def money_labels(v):
+    """$ axis labels with as many decimals as the spread needs, so no two labels read the same."""
+    v = [x for x in v if np.isfinite(x)]
+    spread = (max(v) - min(v)) if len(v) > 1 else 0
+    dec = 0 if spread >= 20 or spread == 0 else (1 if spread >= 2 else 2)
+    return [f"${x:,.{dec}f}" for x in v]
+
+
+def dash_fig_c_cost(scenarios, target_r, fleet_size, mode="dark"):
+    """(c) Trade-off between reliability and cost: every scenario as a faded point (system 95% lower bound on
+    R(mission), A13, against the total cost estimate: parts + repairs + recall risk, A14, A28, E31), green if it
+    meets the target and red if not. The scenarios no other scenario beats on both (functions/scenarios.py
+    best_tradeoff) are joined by a line; its two ends are numbered as in the table and the recommended scenario
+    (A23) is the star. Dashed: the target. A recall is close to all-or-nothing, so costs form bands, one per
+    likely recall campaign (expected number of recalls, rounded); with recalls in the total the cost axis is
+    logarithmic and the bands are named at the right. The 95% interval on cost is in the table and the summary."""
+    from functions.scenarios import best_tradeoff
+    c = DASH[mode]
+    rec_color = c["tiers"][0]
+    kind = np.where(scenarios["meets_target_at_confidence"], "meets target", "below target")
+    d = scenarios.assign(kind=kind)
+    rec = d[d["recommended"]]
+    curve = d[best_tradeoff(d)].sort_values("total_cost_estimate")
+    ends = curve.iloc[[0, -1]].drop_duplicates("scenario")
+    ends = ends[~ends["scenario"].isin(rec["scenario"])].assign(lab=lambda e: ["  #" + str(x) for x in e["scenario"]])
+    many = len(d) > 50
+    raster = len(d) > 300          # thousands of points: drawn as one embedded image so the SVG stays small
+    kinds = [k for k in ("meets target", "below target") if k in set(kind)]
+    cost = d["total_cost_estimate"]
+    log_axis = cost.max() > 2 * cost.min()             # wide range (recalls): log scale, so the cheap end has room
+    bands = None
+    if "expected_recalls_estimate" in d and log_axis:
+        n = d["expected_recalls_estimate"].round().astype(int)
+        bands = (d.assign(n=n).groupby("n")["total_cost_estimate"].median().reset_index()
+                 .assign(lab=lambda b: ["no recall likely" if k == 0 else f"{k} recall{'s' if k > 1 else ''} likely"
+                                        for k in b["n"]]))
+    xr = d["system_r_lower_bound"]
+    span = max(xr.max() - xr.min(), 1e-6)
+    p = (ggplot(d, aes(x="system_r_lower_bound", y="total_cost_estimate"))
+         + annotate("vline", xintercept=target_r, linetype="dashed", color=c["bad"], size=0.6)
+         + geom_point(aes(color="kind", shape="kind"), size=1.4 if many else 3, alpha=0.22 if many else 0.55,
+                      stroke=0 if many else 0.5, raster=raster)
+         + geom_step(data=curve, color=c["ink"], size=0.9, direction="vh")
+         + geom_point(data=curve, color=c["ink"], size=2.4)
+         + scale_color_manual(values={"meets target": c["ok"], "below target": c["bad"]}, limits=kinds)
+         + scale_shape_manual(values={"meets target": "o", "below target": "X"}, limits=kinds)
+         + guides(color=guide_legend(override_aes={"alpha": 1, "size": 3}))
+         # room on the right for the curve's numbers and, with recalls, the band names
+         + scale_x_continuous(expand=(0.03, 0, 0.30 if bands is not None else 0.09, 0),
+                              breaks=lambda lim: [b for b in breaks_extended(n=5)(lim) if b <= 1])   # R is at most 1
+         + (scale_y_log10(labels=money_labels) if log_axis else scale_y_continuous(labels=money_labels))
+         + labs(x="System R, 95% lower bound",
+                y=f"Total cost per {fleet_size:,.0f} vehicles{' (log scale)' if log_axis else ''}")
+         + dash_theme(mode, 8, 4.4, "both"))
+    if len(ends):
+        p += geom_text(data=ends, mapping=aes(label="lab"), color=c["ink"], size=9, ha="left", va="bottom")
+    if bands is not None:
+        p += geom_text(data=bands.assign(x=xr.max() + 0.06 * span), mapping=aes(x="x", y="total_cost_estimate", label="lab"),
+                       color=c["ink_2"], size=9, ha="left", va="center", inherit_aes=False)
+    if len(rec):
+        p += geom_point(data=rec, color=rec_color, size=9, shape="*")
+        p += annotate("text", x=rec["system_r_lower_bound"].iloc[0], y=rec["total_cost_estimate"].iloc[0],
+                      label="recommended   ", ha="right", va="center", color=rec_color, size=10)
+    return p

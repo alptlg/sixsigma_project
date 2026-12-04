@@ -25,3 +25,8 @@ results/tables/runs/
 # Validation outputs from our original data (regenerate with code/03_validation.py)
 results/tables/validation_*.csv
 results/figures/validation_*.png
+
+# Dashboard front end (dashboard/web)
+node_modules/
+dashboard/web/dist/
+dashboard/api/errors.log

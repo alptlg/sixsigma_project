@@ -1,0 +1,18 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "dashboard-api",
+      "runtimeExecutable": ".venv/Scripts/python.exe",
+      "runtimeArgs": ["-m", "uvicorn", "dashboard.api.app:app", "--port", "8000"],
+      "port": 8000,
+      "autoPort": false
+    },
+    {
+      "name": "dashboard-web",
+      "runtimeExecutable": ".venv/Scripts/node.exe",
+      "runtimeArgs": ["dashboard/web/node_modules/vite/bin/vite.js", "dashboard/web"],
+      "port": 5173
+    }
+  ]
+}

@@ -11,7 +11,7 @@ import pandas as pd
 # Columns a candidates file may have (data/examples/candidates_example.csv); see data/codebook.md
 CANDIDATE_COLUMNS = ("slot", "name", "supplier", "test_temp_c", "test_hours", "sample_size", "failures",
                      "fit", "mttf_hours", "ref_temp_c", "conf_level", "ea_ev", "unit_price_usd", "qty_per_vehicle",
-                     "basis")
+                     "basis", "op_temp_c", "hours_powered")   # hours_powered: A29
 REQUIRED_COLUMNS = ("slot", "name", "test_temp_c")
 GROUP_COLUMNS = ("test_temp_c", "test_hours", "sample_size", "failures")
 

@@ -49,6 +49,7 @@ the analysis, so they also apply to the website/dashboard; the rest change the r
     dot.
 - [ ] **A6. Combinations: heatmap (model, p. 16).** "Could be a cool heatmap" for the 16 combinations,
   e.g. system FIT or meets-target for each combination. Good candidate for the dashboard.
+  *Dashboard done 2026-12-04: figure (b) is a scenario × slot heatmap. The report figure is still open.*
 - [ ] **A7. Parts figure: purpose and order (model, p. 16).** "What's the goal of this chart? Maybe
   sort by FIT? Takeaway?"
   - Sort by FIT.

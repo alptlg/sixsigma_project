@@ -17,6 +17,10 @@
 #                  (component type), whoever makes it (A14)
 #   qty_per_vehicle (optional): how many of this part one vehicle uses (A10, default 1). It may differ
 #                  between candidates of a slot
+#   op_temp_c (optional): this part's own operating temperature, C (A26, E36). Overrides select()'s
+#                  condition for this candidate only
+#   hours_powered (optional): hours this part is powered over the vehicle's mission (A29, E39), default the
+#                  mission hours (e.g. a BMS part that also runs while charging has more)
 
 import re
 from dataclasses import dataclass, field
@@ -34,6 +38,8 @@ from functions.library import SLOTS, load_library
 from functions.input_checks import check_candidates
 from functions.verdicts import combination_better, slot_summary, slot_verdicts
 from functions.reliability import DEFAULT_WARRANTY_HOURS, b_life, reliability, unreliability
+from functions.system import (ARRANGEMENTS, equivalent_rate, split_by_arrangement, system_b_life,
+                              system_reliability, system_unreliability)
 
 DEFAULT_CONF_LEVEL = 0.60       # A11: the supplier convention when a report gives no confidence level
 DEFAULT_TARGET_R = 0.999        # requirement: at most 0.1% failures over the mission (B0.1, E9)
@@ -45,6 +51,14 @@ SUMMARY_TEST_HOURS = 1000.0      # AEC-Q100 HTOL duration, assumed for report su
 DEFAULT_MISSION_HOURS = DEFAULT_WARRANTY_HOURS   # A7: 8 years x 1 powered-on h/day = 2,920 h
 AEC_LOT_DEVICE_HOURS = 77 * 1000.0   # one AEC-Q100 HTOL lot: 77 devices x 1,000 h; smaller tests are flagged
 DEFAULT_FLEET = 1000            # A14: warranty exposure is reported per 1,000 vehicles unless a fleet is given
+# A28: cost of one field repair of an electronics module, built like a dealer claim: 1.5 h labour x $146/h
+# (2025 dealer effective labour rate) + a $300 replacement module = $519, rounded to $520 (docs/report_draft_notes.md,
+# "For the final report"; agrees with NADA's $440 and AlixPartners' ~$500 averages). [ASSUMPTION]
+REPAIR_COST_USD = 520.0
+# A18-A19: recall model. A recall campaign is per part type and is triggered once that part's field failures in one
+# model year's fleet (100,000 vehicles) reach k = 10; every vehicle of the fleet is then repaired at REPAIR_COST_USD.
+# The cost is reported per fleet_size vehicles like every other cost. [ASSUMPTION]
+DEFAULT_RECALL = {"k": 10, "model_year_fleet": 100_000, "cost_per_vehicle": REPAIR_COST_USD}
 PRICES_PATH = Path(__file__).resolve().parents[1] / "data" / "prices.csv"   # Sheet2, cleaned
 
 
@@ -174,13 +188,18 @@ def clean_candidates(candidates, library=None, prices=None):
         conf_assumed = summary and (c.get("conf_level") is None or pd.isna(c.get("conf_level")))
         qty = c.get("qty_per_vehicle")
         qty = None if qty is None or pd.isna(qty) else qty
+        op = c.get("op_temp_c")
+        op = None if op is None or pd.isna(op) else float(op)
+        hp = c.get("hours_powered")
+        hp = None if hp is None or pd.isna(hp) else float(hp)
         rows.append({"slot": c["slot"], "name": c["name"], "supplier": c.get("supplier") or "",
                      "test_temp_c": temps[0] if len(temps) == 1 else "/".join(f"{t:g}" for t in temps),
                      "groups": groups, "test_groups": len(groups),
                      "device_hours_test": sum(g[1] for g in groups), "failures": sum(g[2] for g in groups),
                      "ea_ev": ea, "ea_source": "report" if stated else "library default (A12)",
                      "evidence_source": source, "unit_price_usd": price, "price_source": price_source,
-                     "conf_level_assumed": conf_assumed, "qty_given": qty})
+                     "conf_level_assumed": conf_assumed, "qty_given": qty, "op_temp_c": op,
+                     "hours_powered": hp})
     out = pd.DataFrame(rows)
     out["slot"] = pd.Categorical(out["slot"], categories=SLOTS, ordered=True)
     return out.sort_values(["slot", "name"]).reset_index(drop=True)
@@ -230,6 +249,20 @@ class Selection:
                                                                        # (used / used with warning / excluded)
 
 
+# slot_arrangement(): A27. {slot: "series" | "parallel"} with slots spelled as SLOTS; missing slots are series
+def slot_arrangement(arrangement=None):
+    out = {}
+    for slot, how in (arrangement or {}).items():
+        s = slot_of(slot)
+        if s is None:
+            raise ValueError(f"arrangement given for unknown slot {slot!r}")
+        how = str(how).strip().lower()
+        if how not in ARRANGEMENTS:
+            raise ValueError(f"{s}: arrangement must be 'series' or 'parallel', not {how!r}")
+        out[s] = how
+    return out
+
+
 # rates(): E3-E4, E18 for one candidate: D = sum over its test groups of n t AF(group temperature ->
 # the operating band, Ea), then the estimate, 95% bounds and one-sided 95% bound from the summed failures.
 # ea may be one value or an array of Ea draws (the rates are then arrays).
@@ -267,7 +300,18 @@ def _q(x, p):
 # Requirement (A13, E18-E19): R(mission_hours) >= target_r with 95% confidence, i.e. the one-sided 95%
 # upper bound on the rate is at most -ln(target_r) / mission_hours (for a candidate: q times its bound).
 # mission_hours defaults to 2,920 h (A7: the 8-year EV battery warranty x 1 powered-on hour per day).
+# Operating temperature per part (A26, E36): a candidate's op_temp_c overrides condition for that candidate
+#   (AF_i = AF(op_temp_c <- its test temperature)); condition may be None only if every candidate has one.
+#   Candidates of one slot are compared at their own temperatures; if they differ, a note says so.
+# Series / parallel slots (A27, E37-E38): arrangement = {slot: "series" | "parallel"} (missing slots are
+#   series). The parallel slots form one branch in series with the series slots; only the system
+#   reliability changes (system columns of the combinations); every per-part number is unchanged.
 # Quantity per vehicle (A10, E8): each candidate's qty_per_vehicle, else quantities = {slot: q}, else 1.
+# Hours powered per part (A29, E39): a candidate's hours_powered t_i (default the mission T). The part's rate
+#   per powered hour lambda_i (its FIT, MTTF) is unchanged; over the vehicle's mission it acts as
+#   lambda_i * t_i / T, so every vehicle-level number (FIT per vehicle, R(mission), B0.1, the target check,
+#   warranty failures over t_w, recall risk and the system) uses that rate (sel.lam holds it). With
+#   t_i = T every number is exactly as before. Candidates of one slot with different hours get a note.
 # FIT, MTTF, R and B0.1 of a candidate are for ONE part; its FIT per vehicle (q * FIT), failures, costs and
 # target check are for the q parts a vehicle uses; a combination's rate is lambda_sys = sum of q_i * lambda_i.
 # Candidates of a slot are ranked by FIT per vehicle, so the ranking agrees with the combinations.
@@ -277,7 +321,12 @@ def _q(x, p):
 #   warranty cost of part i                = expected failures of part i * cost per failure
 #   cost per failure                       = replacement_cost if given, else the part's unit price
 #                                            (each warranty failure replaces the failed part)
-#   total cost                             = N * q_i * unit price + warranty cost
+#   total cost                             = N * q_i * unit price + warranty cost (+ recall cost)
+# Expected recall cost (E30-E31, A18-A19; only when recall = {k, model_year_fleet, cost_per_vehicle} is given):
+#   field failures of part i in one model year  mu_i = M * (1 - exp(-q_i * lambda_i * t_w)), M = model-year fleet
+#   P(recall of part i)                          = P(Poisson(mu_i) >= k)
+#   expected recall cost of part i               = P(recall of part i) * N * cost per recalled vehicle
+#   (the trigger counts failures in the model year; the cost is reported per N vehicles like every other cost)
 # Ea (A2, A12) for candidates whose report states none: ea_ev (default 0.7 eV), or, with ea_range=True,
 # a Monte Carlo over Ea ~ triangular(0.5, 0.7, 0.9) eV (n_draws, seed); ea_shared=True gives every part
 # the same draw (similar silicon), False a separate draw per part. The Ea columns then give the
@@ -290,7 +339,7 @@ def _q(x, p):
 def select(candidates, condition, mission_hours=DEFAULT_MISSION_HOURS, target_r=DEFAULT_TARGET_R,
            warranty_hours=None, fleet_size=DEFAULT_FLEET, replacement_cost=None, ea_ev=None,
            ea_range=False, ea_shared=True, n_draws=N_DRAWS, seed=SEED, life_model="exponential", shape=None,
-           conf=0.95, library=None, prices=None, top=None, quantities=None):
+           conf=0.95, library=None, prices=None, top=None, quantities=None, arrangement=None, recall=None):
     if mission_hours <= 0:
         raise ValueError("mission hours must be positive")
     if not 0 < target_r < 1:
@@ -301,6 +350,13 @@ def select(candidates, condition, mission_hours=DEFAULT_MISSION_HOURS, target_r=
         raise ValueError("replacement cost can't be negative")
     if life_model not in MODELS:
         raise ValueError(f"life model must be one of {MODELS}")
+    if recall is not None:
+        recall = {**DEFAULT_RECALL, **recall}
+        if int(recall["k"]) != recall["k"] or recall["k"] < 1:
+            raise ValueError("the recall trigger k must be a whole number of at least 1")
+        if recall["model_year_fleet"] <= 0 or recall["cost_per_vehicle"] < 0:
+            raise ValueError("the recall needs a positive model-year fleet and a non-negative cost per vehicle")
+        from functions.finance import recall_probability       # E30 (imported here: finance imports this module)
     if conf != 0.95:
         raise ValueError("the confidence interval is fixed at 95% (A13)")
     # A25 input check: every entry is checked first; unusable entries are excluded with the reason and the
@@ -311,10 +367,21 @@ def select(candidates, condition, mission_hours=DEFAULT_MISSION_HOURS, target_r=
         raise ValueError("no usable candidate. Input check:\n" + "\n".join(lines))
     cand = clean_candidates(checked, library, prices)
     qty = candidate_quantities(cand, quantities)
+    arrangement = slot_arrangement(arrangement)
+    # A26, E36: each candidate's own operating temperature, else the system condition
+    cond = {}
+    for _, c in cand.iterrows():
+        if c["op_temp_c"] is not None and pd.notna(c["op_temp_c"]):
+            cond[c["name"]] = float(c["op_temp_c"])
+        elif condition is None:
+            raise ValueError(f"{c['name']}: no operating temperature (give op_temp_c or a system condition)")
+        else:
+            cond[c["name"]] = condition
     t_w = mission_hours if warranty_hours is None else warranty_hours
     ea0 = default_ea(library) if ea_ev is None else float(ea_ev)
     target_rate = -np.log(target_r) / mission_hours
-    t_max = max_temperature(condition)
+    t_maxes = {n: max_temperature(x) for n, x in cond.items()}
+    t_max = max(t_maxes.values())
     rng = np.random.default_rng(seed)
     shared = draw_ea(n_draws, rng, ea0) if ea_range else None
 
@@ -326,14 +393,16 @@ def select(candidates, condition, mission_hours=DEFAULT_MISSION_HOURS, target_r=
     #   - a test smaller than one AEC-Q100 HTOL lot (77 devices x 1,000 h);
     #   - a report FIT / MTTF without a confidence level (60% assumed, A11).
     warnings = []
-    if t_max > MAX_JUNCTION_C:
-        warnings.append(f"{t_max:g} C is above {MAX_JUNCTION_C} C, the usual maximum for automotive ICs "
-                        "(AEC-Q100 Grade 0); check the parts are rated for it.")
+    per_part = any(cond[n] != condition for n in cond)
+    for n in sorted({n for n, t in t_maxes.items() if t > MAX_JUNCTION_C}, key=list(cond).index):
+        who = f"{n}: " if per_part else ""
+        warnings.append(f"{who}{t_maxes[n]:g} C is above {MAX_JUNCTION_C} C, the usual maximum for automotive "
+                        "ICs (AEC-Q100 Grade 0); check the parts are rated for it.")
     for _, c in cand.iterrows():
         top_test = max(g[0] for g in c["groups"])
-        if t_max > top_test:
-            warnings.append(f"{c['name']}: your temperature ({t_max:g} C) is above its test temperature "
-                            f"({top_test:g} C), so the result is extrapolated beyond the test (AF < 1).")
+        if t_maxes[c["name"]] > top_test:
+            warnings.append(f"{c['name']}: your temperature ({t_maxes[c['name']]:g} C) is above its test "
+                            f"temperature ({top_test:g} C), so the result is extrapolated beyond the test (AF < 1).")
         if c["evidence_source"].startswith("raw") and c["device_hours_test"] < AEC_LOT_DEVICE_HOURS:
             warnings.append(f"{c['name']}: small test ({c['device_hours_test']:,.0f} device-hours, less than one "
                             "AEC-Q100 lot of 77 devices x 1,000 h); its bounds are wide.")
@@ -344,52 +413,81 @@ def select(candidates, condition, mission_hours=DEFAULT_MISSION_HOURS, target_r=
     rows, lam, lam_draws = [], {}, {}
     for _, c in cand.iterrows():
         ea = c["ea_ev"] if c["ea_source"] == "report" else ea0
-        lm = {"life_model": life_model, "shape": shape, "mission_hours": mission_hours}
-        base, d = rates(c["groups"], condition, ea, **lm)
-        base["at_max_temp"] = rates(c["groups"], t_max, ea, **lm)[0]["estimate"]
-        lam[c["name"]] = base
+        hrs = mission_hours if c["hours_powered"] is None or pd.isna(c["hours_powered"]) else float(c["hours_powered"])
+        duty = hrs / mission_hours                                              # A29, E39: t_i / T
+        # life models average the hazard over the part's own powered hours (equal to the mission by default)
+        lm = {"life_model": life_model, "shape": shape, "mission_hours": hrs}
+        base, d = rates(c["groups"], cond[c["name"]], ea, **lm)                 # per powered hour
+        base["at_max_temp"] = rates(c["groups"], t_maxes[c["name"]], ea, **lm)[0]["estimate"]
+        veh = {k: v * duty for k, v in base.items()}                            # per hour of the vehicle's mission
+        lam[c["name"]] = veh
         cost = c["unit_price_usd"] if replacement_cost is None else replacement_cost
         q = qty[c["name"]]
         purchase = fleet_size * q * c["unit_price_usd"]
         row = {"slot": c["slot"], "name": c["name"], "supplier": c["supplier"],
+               "op_temp_c": t_maxes[c["name"]] if np.ndim(cond[c["name"]]) == 0 else str(cond[c["name"]]),
+               "arrangement": arrangement.get(c["slot"], "series"),
                "test_temp_c": c["test_temp_c"], "test_groups": c["test_groups"], "evidence": c["evidence_source"],
                "device_hours_test": c["device_hours_test"], "failures": c["failures"],
                "ea_ev": ea, "ea_source": c["ea_source"], "af_eff": d / c["device_hours_test"],
-               "device_hours_use": d, "qty_per_vehicle": q,
+               "device_hours_use": d, "qty_per_vehicle": q, "hours_powered": hrs, "duty": duty,
                "unit_price_usd": c["unit_price_usd"], "price_source": c["price_source"],
                "cost_per_failure": cost,
                "cost_basis": "replacement at unit price" if replacement_cost is None else "user replacement cost",
                "purchase_cost": purchase}
         for case in CASES:
-            lc, other = base[case], FLIP[case]
-            fails = fleet_size * q * unreliability(lc, t_w)                     # E12, q parts per vehicle
+            lc, lv, other = base[case], veh[case], FLIP[case]                   # per powered hour / per mission hour
+            fails = fleet_size * q * unreliability(lv, t_w)                     # E12, q parts per vehicle
+            recall_cost = 0.0
+            if recall is not None:                                              # E30-E31, A18-A19
+                mu = recall["model_year_fleet"] * unreliability(q * lv, t_w)
+                p_recall = float(recall_probability(mu, recall["k"]))
+                recall_cost = p_recall * fleet_size * recall["cost_per_vehicle"]
+                row.update({f"recall_field_failures_{case}": float(mu), f"recall_probability_{case}": p_recall,
+                            f"recall_cost_{case}": recall_cost})
             row.update({f"fit_{case}": lc * 1e9,                                # E5
                         f"mttf_hours_{other}": mttf_hours(lc),
-                        f"r_mission_{other}": float(reliability(lc, mission_hours)),   # E7
-                        f"b01_hours_{other}": float(b_life(lc)),                # E9
+                        f"r_mission_{other}": float(reliability(lv, mission_hours)),   # E7, over its powered hours
+                        f"b01_hours_{other}": float(b_life(lv)),                # E9, in mission hours
                         f"warranty_failures_{case}": float(fails),
                         f"warranty_cost_{case}": float(fails * cost),
-                        f"total_cost_{case}": float(purchase + fails * cost)})
+                        f"total_cost_{case}": float(purchase + fails * cost + recall_cost)})
         # E17-E19: one-sided 95% lower confidence bound on R(mission) and the requirement check
         row["fit_upper_one_sided"] = base["upper_one_sided"] * 1e9
-        for k in RATES:                                                 # A10: the q parts of one vehicle
-            row[f"fit_per_vehicle_{k}"] = q * base[k] * 1e9
+        for k in RATES:                                                 # A10, A29: the q parts of one vehicle
+            row[f"fit_per_vehicle_{k}"] = q * veh[k] * 1e9
         # The supplier convention (A11, E4): the 60% upper bound, chi2(0.60; 2r + 2) / 2D. Shown in the details
         # so a user can set it next to a datasheet FIT; not used in any decision.
         row["fit_upper_60"] = lambda_percentile(0.60, c["failures"], d) * 1e9
         # for the q parts of this slot in one vehicle
-        row["r_mission_lower_bound"] = float(reliability(q * base["upper_one_sided"], mission_hours))
-        row["meets_target_at_confidence"] = bool(q * base["upper_one_sided"] <= target_rate)
+        row["r_mission_lower_bound"] = float(reliability(q * veh["upper_one_sided"], mission_hours))
+        row["meets_target_at_confidence"] = bool(q * veh["upper_one_sided"] <= target_rate)
         row["fit_at_max_temp"] = base["at_max_temp"] * 1e9
         if ea_range and c["ea_source"] != "report":
             ea_draws = shared if ea_shared else draw_ea(n_draws, rng, ea0)
-            lam_draws[c["name"]] = rates(c["groups"], condition, ea_draws, **lm)[0]
+            draws = rates(c["groups"], cond[c["name"]], ea_draws, **lm)[0]
         elif ea_range:
-            lam_draws[c["name"]] = {k: np.full(n_draws, v) for k, v in base.items() if k in RATES}
+            draws = {k: np.full(n_draws, v) for k, v in base.items() if k in RATES}
         if ea_range:
-            row.update(ea_columns(lam_draws[c["name"]], target_rate, qty=q))
+            row.update(ea_columns(draws, target_rate, qty=q * duty))           # FIT columns per powered hour
+            lam_draws[c["name"]] = {k: v * duty for k, v in draws.items()}     # the system uses mission-hour rates
         rows.append(row)
     table = pd.DataFrame(rows)
+    # A26: candidates of one slot at different operating temperatures are not on the same basis
+    for slot, g in table.groupby("slot", observed=True):
+        if g["op_temp_c"].astype(str).nunique() > 1:
+            warnings.append(f"{slot}: the candidates run at different operating temperatures, so their comparison "
+                            "mixes the supplier with where the part sits.")
+    # A29: candidates of one slot powered for different hours are not on the same basis either
+    for slot, g in table.groupby("slot", observed=True):
+        if g["hours_powered"].nunique() > 1:
+            warnings.append(f"{slot}: the candidates are powered for different hours, so their comparison mixes "
+                            "the supplier with how long the part runs.")
+    # A27: a parallel branch of one slot is the same as a series slot
+    in_use = set(table["slot"])
+    par = [s for s in SLOTS if arrangement.get(s) == "parallel" and s in in_use]
+    if len(par) == 1:
+        warnings.append(f"{par[0]} is the only parallel slot: a parallel branch of one behaves as series.")
     # Rank in slot by FIT per vehicle (q * FIT; equals the FIT when q = 1), ties by its 97.5th percentile
     table["rank_in_slot"] = (table.groupby("slot", observed=True)["fit_per_vehicle_estimate"]
                              .rank(method="min").astype(int))
@@ -401,17 +499,19 @@ def select(candidates, condition, mission_hours=DEFAULT_MISSION_HOURS, target_r=
     for slot, g in table.groupby("slot", observed=True, sort=False):
         names = list(g["name"])
         tier, text, better = slot_verdicts(names, g["failures"].to_numpy(),
-                                           (g["device_hours_use"] / g["qty_per_vehicle"]).to_numpy())
+                                           (g["device_hours_use"] / (g["qty_per_vehicle"] * g["duty"])).to_numpy())
         table.loc[g.index, "reliability_tier"] = tier
         table.loc[g.index, "reliability_verdict"] = text
         verdicts[slot] = (names, better, slot_summary(names, tier, better))
 
     combos, picks = rank_combinations(table, lam, lam_draws, mission_hours, target_rate, t_w, fleet_size, top,
-                                      verdicts)
-    settings = {"condition": condition, "max_temperature": t_max, "mission_hours": mission_hours,
+                                      verdicts, arrangement)
+    settings = {"condition": condition, "max_temperature": t_max, "arrangement": arrangement,
+                "op_temp_per_part": per_part, "mission_hours": mission_hours,
                 "target_r": target_r, "confidence": CONFIDENCE, "warranty_hours": t_w, "fleet_size": fleet_size,
                 "replacement_cost": replacement_cost,
                 "cost_basis": "replacement at unit price" if replacement_cost is None else "user replacement cost",
+                "recall": recall,
                 "target_fit": target_rate * 1e9, "default_ea": ea0, "life_model": life_model, "shape": shape, "ea_range": ea_range, "ea_shared": ea_shared,
                 "n_draws": n_draws if ea_range else None, "seed": seed if ea_range else None,
                 "quantities": qty, "default_mission": mission_hours == DEFAULT_MISSION_HOURS,
@@ -434,13 +534,17 @@ def ea_columns(draws, target_rate, prefix="", qty=1):
 
 # rank_combinations(): every way of picking one candidate per entered slot (empty slots are left
 # out of the system). Series system (E8): lambda_sys = sum of q_i times the chosen candidates' rates,
-# q_i the parts per vehicle of each slot (A10). The
+# q_i the parts per vehicle of each slot (A10). With parallel slots (A27, E37-E38) R_sys is E37 and
+# every system "FIT" is the equivalent FIT over the mission, -ln R_sys(mission) / mission (equal to the
+# series sum when every slot is in series); system warranty failures are vehicles whose system fails,
+# N (1 - R_sys(t_w)); the parts' warranty replacements and costs are unchanged. The
 # estimate sums the estimates; the lower and upper columns put EVERY part at its 2.5th or 97.5th
 # percentile at once, a deliberately wide scenario range rather than a 95% CI of the sum.
 # Requirement (A13): the sum of the parts' one-sided 95% upper bounds (conservative) is at most the
 # target rate. With an Ea range, the system's rates are summed draw by draw (shared Ea moves every part
 # together). Ranked by estimated system FIT.
-def rank_combinations(table, lam, lam_draws, mission_hours, target_rate, t_w, fleet_size, top, verdicts=None):
+def rank_combinations(table, lam, lam_draws, mission_hours, target_rate, t_w, fleet_size, top, verdicts=None,
+                      arrangement=None):
     slots = [s for s in SLOTS if s in set(table["slot"])]
     choices = [list(table.loc[table["slot"] == s, "name"]) for s in slots]
     n_combos = int(np.prod([len(c) for c in choices]))
@@ -452,29 +556,47 @@ def rank_combinations(table, lam, lam_draws, mission_hours, target_rate, t_w, fl
     q = info["qty_per_vehicle"].to_dict()
     # plain dicts: per-element DataFrame lookups made this loop the slowest part of select()
     purchase_of, cpf, tier = (info[c].to_dict() for c in ("purchase_cost", "cost_per_failure", "reliability_tier"))
+    with_recall = "recall_cost_estimate" in info        # E31: recall cost and chance per part type, when asked for
+    recall_of = {k: info[f"recall_cost_{k}"].to_dict() for k in CASES} if with_recall else None
+    p_recall_of = {k: info[f"recall_probability_{k}"].to_dict() for k in CASES} if with_recall else None
     rows = []
     for combo in product(*choices):
         row = {"combination": " + ".join(combo), **{s: n for s, n in zip(slots, combo)}}
         purchase = float(sum(purchase_of[n] for n in combo))
+        # block rates q * lambda by slot, split into the series slots and the parallel branch (E37)
+        blocks = lambda k: split_by_arrangement({s: q[n] * lam[n][k] for s, n in zip(slots, combo)}, arrangement)
         for case in CASES:
-            ls, other = sum(q[n] * lam[n][case] for n in combo), FLIP[case]
+            ser, par = blocks(case)
+            other = FLIP[case]
+            ls = float(equivalent_rate(ser, par, mission_hours))               # E38 (series: the sum, E8)
             # Warranty exposure: each part's failures cost that part's cost per failure (E12, A14)
             warranty = float(sum(fleet_size * q[n] * unreliability(lam[n][case], t_w) * cpf[n]
                                  for n in combo))
+            recall = 0.0
+            if with_recall:
+                recall = float(sum(recall_of[case][n] for n in combo))
+                ps = [p_recall_of[case][n] for n in combo]
+                row.update({f"recall_cost_{case}": recall,
+                            f"p_any_recall_{case}": float(1 - np.prod([1 - p for p in ps])),  # independent types (A4)
+                            f"expected_recalls_{case}": float(sum(ps))})     # expected number of recall campaigns
             row.update({f"system_fit_{case}": ls * 1e9,
-                        f"system_r_mission_{other}": float(reliability(ls, mission_hours)),
-                        f"system_b01_hours_{other}": float(b_life(ls)),
-                        f"warranty_failures_{case}": float(fleet_size * unreliability(ls, t_w)),
+                        f"system_r_mission_{other}": float(system_reliability(ser, par, mission_hours)),
+                        f"system_b01_hours_{other}": float(system_b_life(ser, par)),
+                        f"warranty_failures_{case}": float(fleet_size * system_unreliability(ser, par, t_w)),
                         f"warranty_cost_{case}": warranty,
-                        f"total_cost_{case}": purchase + warranty})
-        l95 = sum(q[n] * lam[n]["upper_one_sided"] for n in combo)
+                        f"total_cost_{case}": purchase + warranty + recall})
+        ser, par = blocks("upper_one_sided")
+        l95 = float(equivalent_rate(ser, par, mission_hours))
+        ser_m, par_m = blocks("at_max_temp")
         row.update({"purchase_cost": purchase, "system_fit_upper_one_sided": l95 * 1e9,
-                    "system_r_lower_bound": float(reliability(l95, mission_hours)),
+                    "system_r_lower_bound": float(system_reliability(ser, par, mission_hours)),
                     "meets_target_at_confidence": bool(l95 <= target_rate),
-                    "system_fit_at_max_temp": sum(q[n] * lam[n]["at_max_temp"] for n in combo) * 1e9,
+                    "system_fit_at_max_temp": float(equivalent_rate(ser_m, par_m, mission_hours)) * 1e9,
                     "top_tier_parts": bool(all(tier[n] == 1 for n in combo))})
         if lam_draws:
-            sys_draws = {k: sum(q[n] * lam_draws[n][k] for n in combo) for k in RATES}
+            sys_draws = {k: equivalent_rate(*split_by_arrangement(
+                {s: q[n] * lam_draws[n][k] for s, n in zip(slots, combo)}, arrangement), mission_hours)
+                for k in RATES}
             row.update(ea_columns(sys_draws, target_rate, "system_"))
         rows.append(row)
     rows.sort(key=lambda r: (r["system_fit_estimate"], r["system_fit_upper"]))

@@ -7,3 +7,7 @@ python-docx
 pytest
 ipykernel
 plotnine
+fastapi
+uvicorn
+nodeenv
+httpx

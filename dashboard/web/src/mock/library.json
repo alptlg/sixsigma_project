@@ -1,0 +1,196 @@
+{
+ "slots": [
+  {
+   "slot": "ECU MCU",
+   "prefill": {
+    "part": "F280049CPZQR",
+    "manufacturer": "Texas Instruments",
+    "op_temp_c": 55,
+    "test_temp_c": 125.0,
+    "test_hours": 1000.0,
+    "sample_size": 1900.0,
+    "failures": 0,
+    "ea_ev": 0.7,
+    "unit_price_usd": 8.21,
+    "price_source": "Sheet2 price for this part",
+    "qty_per_vehicle": 1
+   }
+  },
+  {
+   "slot": "BMS AFE",
+   "prefill": {
+    "part": "BQ79656PAPRQ1",
+    "manufacturer": "Texas Instruments",
+    "op_temp_c": 55,
+    "test_temp_c": 125.0,
+    "test_hours": 1000.0,
+    "sample_size": 101758.0,
+    "failures": 0,
+    "ea_ev": 0.7,
+    "unit_price_usd": 25.82,
+    "price_source": "Sheet2 price for this part",
+    "qty_per_vehicle": 1
+   }
+  },
+  {
+   "slot": "Digital isolator",
+   "prefill": {
+    "part": "ISO7741QDWRQ1",
+    "manufacturer": "Texas Instruments",
+    "op_temp_c": 55,
+    "test_temp_c": 125.0,
+    "test_hours": 1000.0,
+    "sample_size": 87285.0,
+    "failures": 0,
+    "ea_ev": 0.7,
+    "unit_price_usd": 3.83,
+    "price_source": "Sheet2 price for this part",
+    "qty_per_vehicle": 1
+   }
+  },
+  {
+   "slot": "Temperature sensor",
+   "prefill": {
+    "part": "TMP4719QDGSRQ1",
+    "manufacturer": "Texas Instruments",
+    "op_temp_c": 55,
+    "test_temp_c": 125.0,
+    "test_hours": 1000.0,
+    "sample_size": 101758.0,
+    "failures": 0,
+    "ea_ev": 0.7,
+    "unit_price_usd": 1.29,
+    "price_source": "Sheet2 price for this part",
+    "qty_per_vehicle": 1
+   }
+  },
+  {
+   "slot": "Gate driver",
+   "prefill": {
+    "part": "UCC21750QDWRQ1",
+    "manufacturer": "Texas Instruments",
+    "op_temp_c": 55,
+    "test_temp_c": 125.0,
+    "test_hours": 1000.0,
+    "sample_size": 87285.0,
+    "failures": 0,
+    "ea_ev": 0.7,
+    "unit_price_usd": 8.03,
+    "price_source": "Sheet2 price for this part",
+    "qty_per_vehicle": 1
+   }
+  },
+  {
+   "slot": "Current sensor",
+   "prefill": {
+    "part": "TMCS1101A4UQDRQ1",
+    "manufacturer": "Texas Instruments",
+    "op_temp_c": 55,
+    "test_temp_c": 125.0,
+    "test_hours": 1000.0,
+    "sample_size": 6973.0,
+    "failures": 0,
+    "ea_ev": 0.7,
+    "unit_price_usd": 17.35,
+    "price_source": "Sheet2 average for Current sensor",
+    "qty_per_vehicle": 1
+   }
+  }
+ ],
+ "knobs": {
+  "op_temp_c": {
+   "label": "Operating temperature",
+   "unit": "°C",
+   "min": -40,
+   "max": 175,
+   "step": 1,
+   "log": false
+  },
+  "test_temp_c": {
+   "label": "Test temperature",
+   "unit": "°C",
+   "min": 25,
+   "max": 200,
+   "step": 1,
+   "log": false
+  },
+  "sample_size": {
+   "label": "Devices tested",
+   "unit": "",
+   "min": 1,
+   "max": 1000000,
+   "step": 1,
+   "log": true
+  },
+  "failures": {
+   "label": "Failures",
+   "unit": "",
+   "min": 0,
+   "max": 100,
+   "step": 1,
+   "log": false
+  },
+  "test_hours": {
+   "label": "Test hours",
+   "unit": "h",
+   "min": 1,
+   "max": 100000,
+   "step": 1,
+   "log": true
+  },
+  "unit_price_usd": {
+   "label": "Unit price",
+   "unit": "$",
+   "min": 0.01,
+   "max": 1000,
+   "step": 0.01,
+   "log": true
+  },
+  "qty_per_vehicle": {
+   "label": "Quantity per vehicle",
+   "unit": "",
+   "min": 1,
+   "max": 200,
+   "step": 1,
+   "log": false
+  },
+  "hours_powered": {
+   "label": "Hours powered",
+   "unit": "h",
+   "min": 10,
+   "max": 200000,
+   "step": 10,
+   "log": true
+  },
+  "ea_ev": {
+   "label": "Activation energy",
+   "unit": "eV",
+   "min": 0.3,
+   "max": 1.5,
+   "step": 0.01,
+   "log": false
+  }
+ },
+ "system_knobs": {
+  "mission_hours": {
+   "label": "Mission hours",
+   "unit": "h",
+   "min": 100,
+   "max": 200000,
+   "step": 10,
+   "log": true
+  },
+  "target_r": {
+   "label": "Target reliability",
+   "unit": "",
+   "min": 0.9,
+   "max": 0.999999,
+   "step": 0.0001,
+   "log": false
+  }
+ },
+ "defaults": {
+  "mission_hours": 2920.0,
+  "target_r": 0.999
+ }
+}

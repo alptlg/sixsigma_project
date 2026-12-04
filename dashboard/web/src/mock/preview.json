@@ -1,0 +1,16 @@
+{
+ "status": "used",
+ "reasons": "",
+ "warnings": [],
+ "op_temp_c": 55.0,
+ "af": 77.6453923295056,
+ "fit_estimate": 4.6984668969112136,
+ "fit_lower": 0.0,
+ "fit_upper": 25.004902981570027,
+ "fit_upper_one_sided": 20.30643608465881,
+ "qty_per_vehicle": 1,
+ "hours_powered": 2920.0,
+ "r_mission_estimate": 0.9999862805707732,
+ "r_mission_lower_bound": 0.9999407069645343,
+ "meets_target_at_confidence": true
+}

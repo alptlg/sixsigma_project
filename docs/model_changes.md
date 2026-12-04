@@ -24,6 +24,10 @@ or build) · **Dropped** (tried and not kept).
 | C7 | Remaining model items from the feedback and the new course material | Planned | several |
 | C8 | Step 7: "better or tied?" verdict at the vehicle level; cost decides among ties | Done 2026-12-03 | Methods, Results, Validation |
 | C9 | Input check: every entry checked, unusable ones excluded with the reason, inconsistent reporting flagged | Done 2026-12-03 | Methods, Implementation |
+| C10 | Operating temperature per part instead of one for the whole system (for the dashboard) | Done 2026-12-04 | Methods, Implementation |
+| C11 | Series and parallel slots: a component may be connected in parallel within the system | Done 2026-12-04 | Methods, Implementation |
+| C12 | Repair cost ($520) and recall risk in the dashboard's total cost | Done 2026-12-04 | Financial Impacts, Implementation |
+| C13 | Hours powered per part instead of every part running the whole mission | Done 2026-12-04 | Methods, Implementation |
 
 What did **not** change: Arrhenius AF (E2), device-hours D = n·t·AF (E3), the failure-rate estimate and
 its chi-square bounds (E4), the series system λsys = Σ qλ, the requirement (95% lower bound on
@@ -291,6 +295,61 @@ wear-out truth.
   - `read_candidates()` and `input_check_lines()` in `functions/interface.py`;
   - `code/05_make_input_check_demo.py`;
   - tests in `tests/test_input_checks.py` (12 tests).
+
+## C10. Operating temperature per part — Done
+
+- **Before:** `select()` takes one operating temperature (or one band) for every candidate (A3).
+- **After (A26, E36):** each part may carry its own
+  operating temperature, which overrides the system one. Without it, results are unchanged.
+- **Why:** parts sit in different places in the vehicle (a gate driver on the inverter runs hotter than the
+  ECU), and the dashboard asks for the temperature with each part (team decision 2026-12-04).
+- **Where:** `select()` in `functions/candidates.py` (`op_temp_c` per candidate, `condition=None` allowed),
+  `functions/input_checks.py`; tests in `tests/test_system.py`. Checked: per-part 55 °C reproduces the single
+  55 °C run exactly (all 4,096 combinations), and two parts at different temperatures equal two separate runs.
+
+## C11. Series and parallel slots — Done
+
+- **Before:** every slot is in series: λsys = Σ qλ, R_sys = exp(−λsys t) (A4, E8).
+- **After (A27, E37–E38):** each slot is marked series
+  or parallel, meaning how that component is connected in the system circuit. The parallel slots form one
+  parallel branch, in series with the series slots:
+  R_sys = Π_series R_s × [1 − Π_parallel (1 − R_p)]. **Only the system reliability equation changes**;
+  part rates, intervals, quantities, warranty, costs and per-slot verdicts are unchanged. The 95% lower
+  bound uses each part's 95% maximum rate, as today. An equivalent system FIT, −ln R_sys(t_m)/t_m, equals
+  Σ q·FIT when every slot is in series, so all current numbers stay the same.
+- **Why:** the dashboard lets the user say how each component is connected (team decision 2026-12-04).
+- **Where:** `functions/system.py`, `select(..., arrangement=...)` and `rank_combinations()` in
+  `functions/candidates.py`, `functions/scenarios.py` for the dashboard; 12 tests in `tests/test_system.py`.
+  With every slot in series the rough-draft tables are bit-for-bit unchanged.
+
+## C12. Repair cost and recall risk in the dashboard's total cost — Done
+
+- **Before (A14, E12):** total cost = purchase + expected warranty failures × the part's unit price. Reliability
+  changed the total by cents to a few dollars per 1,000 vehicles (e.g. $0.14 for the recommended scenario of the
+  TI + hypothetical example), so cost could not separate reliable from unreliable scenarios.
+- **After (A28, E30–E31, A18–A19):** on the dashboard, total cost = parts + repairs + recall risk, per 1,000 vehicles.
+  Repairs = expected warranty failures × $520 (1.5 h dealer labour + a $300 module). Recall risk = Σ over part
+  types of P(Poisson(μ) ≥ 10) × 1,000 × $520, with μ the part's field failures in a model year of 100,000
+  vehicles. The 95% interval reruns it at the 2.5th / 97.5th percentile rates.
+- **Effect:** recommended scenarios cost $8–11 more per 1,000 vehicles (no recommended scenario changed); a
+  scenario with a weak part becomes far more expensive (the highest-FIT TI + hypothetical scenario: $62,700 →
+  $1.17 M per 1,000 vehicles).
+- **Why:** team decision 2026-12-04, so cost reflects what failures cost the vehicle maker.
+- **Where:** `select(..., recall=...)` and `rank_combinations()` in `functions/candidates.py` (opt-in; the CLI
+  and the report analyses are unchanged), `system_scenarios()` in `functions/scenarios.py` (on by default);
+  5 tests in `tests/test_recall_cost.py`.
+
+## C13. Hours powered per part — Done
+
+- **Before:** every part is powered for the whole mission T (A7: 2,920 h).
+- **After (A29, E39):** each part may have its own powered hours t_i (default T). Its FIT stays per powered
+  hour; at the vehicle level it acts as FIT × t_i / T, which feeds FIT per vehicle, R(mission), the target
+  check, warranty failures, recall risk and the system. With t_i = T every number is exactly as before.
+- **Why:** team decision 2026-12-04: parts in an EV run for different hours (a BMS part also works while
+  charging, a gate driver only while driving). No values other than the mission are assumed.
+- **Where:** `select()` in `functions/candidates.py` (`hours_powered`, `duty`, `sel.lam` at the vehicle level),
+  `functions/input_checks.py` (hours must be positive), `functions/interface.py` (a candidates-file column),
+  the dashboard part form; 4 tests in `tests/test_hours_powered.py`.
 
 ## C7. Remaining model items — Planned
 

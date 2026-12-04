@@ -26,7 +26,8 @@ DEFAULT_CONF = 0.60              # A11: the supplier convention when a report gi
 EA_USUAL = (0.3, 1.5)            # eV; outside this an entered Ea is noted (JEDEC JEP122 mechanisms span ~0.3-1.4)
 TEMP_USUAL = (25, 200)           # C; HTOL stress temperatures outside this are noted
 NUMERIC = ("test_temp_c", "test_hours", "sample_size", "failures", "fit", "mttf_hours", "ref_temp_c",
-           "conf_level", "ea_ev", "unit_price_usd", "qty_per_vehicle")
+           "conf_level", "ea_ev", "unit_price_usd", "qty_per_vehicle", "op_temp_c",   # op_temp_c: A26
+           "hours_powered")                                                                  # A29
 TEXT = ("slot", "name", "supplier", "basis", "source")
 BASES = ("test data", "published")
 
@@ -80,11 +81,17 @@ def check_entry(c, default_ea, known_columns, slot_of):
             bad.append(f"Ea {ea:g} eV must be positive")
         elif not EA_USUAL[0] <= ea <= EA_USUAL[1]:
             notes.append(f"Ea {ea:g} eV is unusual (most mechanisms are {EA_USUAL[0]}-{EA_USUAL[1]} eV)")
+    op = v["op_temp_c"]                   # A26: the part's own operating temperature (absolute zero is impossible)
+    if op is not None and op <= -273.15:
+        bad.append(f"operating temperature {op:g} C is below absolute zero")
     price = v["unit_price_usd"]
     if price is not None and price < 0:
         bad.append("unit price is negative")
     elif price == 0:
         notes.append("unit price is 0")
+    hp = v["hours_powered"]               # A29: hours powered over the mission
+    if hp is not None and hp <= 0:
+        bad.append(f"hours powered {hp:g} must be positive")
     q = v["qty_per_vehicle"]
     if q is not None and (q < 1 or q != int(q)):
         bad.append(f"quantity per vehicle {q:g} must be a whole number of at least 1")
@@ -207,20 +214,25 @@ def _check_groups(groups):
 
 # check_candidates(): the input check for a list of entries. Returns (usable entries, report), the report
 # one row per entry: entry number, slot and name as entered, status, reasons. Duplicate (slot, name) entries
-# after the first are excluded.
+# after the first are excluded, and so is a name already used in another slot (select() keys its results by
+# name, so names must be unique).
 def check_candidates(candidates, default_ea=0.7):
     from functions.candidates import slot_of             # here: candidates.py imports this module
     from functions.interface import CANDIDATE_COLUMNS
     if not candidates:
         raise ValueError("enter at least one candidate")
     known = set(CANDIDATE_COLUMNS) | {"groups", "source", "basis"}
-    usable, report, seen = [], [], set()
+    usable, report, seen, slot_of_name = [], [], set(), {}
     for k, c in enumerate(candidates, start=1):
         out, status, reasons = check_entry(dict(c), default_ea, known, slot_of)
         if out is not None and (out["slot"], out["name"]) in seen:
             out, status, reasons = None, EXCLUDED, ["duplicate of an earlier entry with the same slot and name"]
+        elif out is not None and out["name"] in slot_of_name:
+            out, status, reasons = None, EXCLUDED, [f"name already used in {slot_of_name[out['name']]}; "
+                                                    "names must be unique across slots"]
         if out is not None:
             seen.add((out["slot"], out["name"]))
+            slot_of_name[out["name"]] = out["slot"]
             usable.append(out)
         report.append({"entry": k, "slot": c.get("slot"), "name": c.get("name"), "status": status,
                        "reasons": "; ".join(reasons)})

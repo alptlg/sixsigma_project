@@ -1,0 +1,153 @@
+import { useEffect, useReducer, useRef, useState } from 'react'
+import { API_COMMAND, MOCK, evaluate, figures as getFigures, getExamples, getLibrary, preview as getPreview } from './api.js'
+import { evaluateRequest, initialState, load, reducer, save } from './state.js'
+import SystemPanel from './components/SystemPanel.jsx'
+import PartForm from './components/PartForm.jsx'
+import PartsList from './components/PartsList.jsx'
+import About from './components/About.jsx'
+import Summary from './components/Summary.jsx'
+import Circuits from './components/Circuits.jsx'
+import ScenarioTable from './components/ScenarioTable.jsx'
+import Figures from './components/Figures.jsx'
+
+const THEME_KEY = 'taser-ev-theme'
+const SERVER_FAULT = 'server-fault'
+
+export default function App() {
+  const [library, setLibrary] = useState(null)
+  const [state, dispatch] = useReducer(reducer, null, () => load() ?? initialState())
+  const [results, setResults] = useState(null)
+  const [preview, setPreview] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [apiError, setApiError] = useState(null)
+  const [theme, setTheme] = useState(() => localStorage.getItem(THEME_KEY) ?? 'dark')
+  const latest = useRef(0)
+  const [figs, setFigs] = useState(null)
+  const latestFig = useRef(0)
+  const [examples, setExamples] = useState([])
+
+  const loadLibrary = () => getLibrary().then((l) => { setLibrary(l); setApiError(null) }).catch((e) => setApiError(e.message))
+  useEffect(() => { loadLibrary() }, [])
+  useEffect(() => { if (library) getExamples().then((e) => setExamples(e.examples)).catch(() => setExamples([])) }, [library])
+  const loadExample = (id) => {
+    const example = examples.find((e) => e.id === id)
+    if (example) dispatch({ type: 'loadExample', example })
+  }
+  useEffect(() => { save(state) }, [state])
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme
+    localStorage.setItem(THEME_KEY, theme)
+  }, [theme])
+
+  // results for the submitted parts: refetched whenever the system, the parts or the wiring change; the
+  // newest request wins
+  const request = JSON.stringify(evaluateRequest(state))
+  useEffect(() => {
+    if (!state.parts.length) { setResults(null); return }
+    const n = ++latest.current
+    setBusy(true)
+    evaluate(JSON.parse(request))
+      .then((r) => { if (n === latest.current) { setResults(r); setApiError(null) } })
+      .catch((e) => { if (n === latest.current) { setResults(null); setApiError(e.serverFault ? SERVER_FAULT : e.message) } })
+      .finally(() => { if (n === latest.current) setBusy(false) })
+  }, [request])
+
+  // the figures: after the results, in the page's theme; debounced so a knob drag draws once at the end;
+  // the newest request wins
+  useEffect(() => {
+    if (!state.parts.length) { setFigs(null); return }
+    const n = ++latestFig.current
+    setFigs((f) => ({ ...(f ?? {}), loading: true }))
+    const t = setTimeout(() => getFigures(JSON.parse(request), theme)
+      .then((f) => { if (n === latestFig.current) setFigs(f) })
+      .catch((e) => { if (n === latestFig.current) setFigs({ error: e.message }) }), 400)
+    return () => clearTimeout(t)
+  }, [request, theme])
+
+  // the draft part's own numbers while its knobs move (debounced)
+  const draftKey = JSON.stringify([state.draft.slot, state.draft.values, state.system])
+  useEffect(() => {
+    if (!state.draft.slot) { setPreview(null); return }
+    const part = { slot: state.draft.slot, manufacturer: state.draft.manufacturer, ...state.draft.values }
+    const t = setTimeout(() => getPreview(part, state.system).then(setPreview)
+      .catch((e) => setPreview({ status: 'excluded', reasons: `the API did not answer (${e.message})` })), 150)
+    return () => clearTimeout(t)
+  }, [draftKey])
+
+  if (!library) {
+    return apiError ? (
+      <div className="panel api-down" role="alert">
+        <h2>The simulator API is not running</h2>
+        <p>Start it from the project folder, then retry:</p>
+        <pre className="num">{API_COMMAND}</pre>
+        <p className="dim">({apiError})</p>
+        <button type="button" className="primary" onClick={loadLibrary}>Retry</button>
+      </div>
+    ) : <p className="loading">Loading…</p>
+  }
+  const slots = library.slots.map((s) => s.slot)
+  const shown = results && !results.error ? results : null
+  const knobs = { ...library.system_knobs }
+  return (
+    <>
+      <header className="top">
+        <div className="brand">
+          <span className="logo" aria-hidden="true">⏚</span>
+          <div><h1>TASER-EV</h1><p>Reliability simulator for EV electronics suppliers</p></div>
+        </div>
+        <div className="top-actions">
+          {MOCK && <span className="tag" title="Results are the example system's saved numbers (VITE_MOCK=1)">mock results</span>}
+          <label className="example-pick">
+            <span className="sr-only">Load an example system</span>
+            <select value="" onChange={(e) => loadExample(e.target.value)} disabled={!examples.length}>
+              <option value="">Load example…</option>
+              {examples.map((e) => <option key={e.id} value={e.id} title={e.description}>{e.title}</option>)}
+            </select>
+          </label>
+          <button type="button" onClick={() => dispatch({ type: 'clear' })} disabled={!state.parts.length}>Clear</button>
+          <button type="button" className="theme" aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
+            onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? '☀ Light' : '☾ Dark'}</button>
+        </div>
+      </header>
+
+      <main className="layout">
+        <aside className="inputs">
+          <SystemPanel system={state.system} knobs={knobs} dispatch={dispatch} />
+          <PartForm library={library} missionHours={state.system.mission_hours} draft={state.draft} editing={state.editingId != null} preview={preview} mock={MOCK} dispatch={dispatch} />
+          <PartsList slots={slots} parts={state.parts} arrangement={state.arrangement} results={results} dispatch={dispatch} />
+          <About />
+        </aside>
+        <section className="results" aria-busy={busy}>
+          {!state.parts.length ? (
+            <div className="panel empty-state">
+              <svg viewBox="0 0 400 60" aria-hidden="true"><line x1="10" x2="390" y1="30" y2="30" className="wire" /><circle cx="12" cy="30" r="4" className="terminal" /><circle cx="388" cy="30" r="4" className="terminal" /></svg>
+              <h2>Add a part or load an example</h2>
+              <div className="example-list">
+                {examples.map((e) => (
+                  <button key={e.id} type="button" className={e.id === 'small' ? 'primary' : ''} onClick={() => loadExample(e.id)}>
+                    <strong title={e.description}>{e.title}</strong>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <>
+              {MOCK && <p className="mock-note" role="note">Mock mode: these results are the example system's saved
+                numbers from the simulator, whatever you enter.</p>}
+              {apiError === SERVER_FAULT && <p className="error-note" role="alert">The calculation failed on the server. The error is saved in dashboard/api/errors.log.</p>}
+              {apiError && apiError !== SERVER_FAULT && <p className="error-note" role="alert">The simulator API did not answer: {apiError}. Start it with <code>{API_COMMAND}</code>.</p>}
+              {results?.error && <div className="panel summary bad" role="alert"><h2>No results</h2>
+                <p>{results.error}. Every part was excluded by the input check; see the reasons in the parts list.</p></div>}
+              <p className="busy" aria-live="polite">{busy ? 'Calculating…' : ''}</p>
+              <Summary results={shown} system={state.system} />
+              <Circuits results={shown} />
+              <ScenarioTable results={shown} slots={slots} />
+              <Figures results={shown} figs={figs} />
+            </>
+          )}
+        </section>
+      </main>
+      <footer className="foot">TASER-EV · SYSEN 5300 · Cornell</footer>
+    </>
+  )
+}

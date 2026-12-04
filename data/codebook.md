@@ -11,6 +11,7 @@ edited. A fourth, the input template, is hand-made from the library:
 | `data/examples/candidates_example.csv` | Template for the simulator's `--candidates` file, filled with real library data | Shows users the input format |
 | `data/examples/hypothetical_suppliers.csv` | 3 hypothetical suppliers per slot (generated, A21–A22; prices from the slot's Sheet2 range, A24), candidates-file format | Simulator input for the multi-supplier comparison; **not real data** |
 | `data/examples/ti_and_hypothetical.csv` | One real TI part per slot plus the hypothetical suppliers | Demo input (4 per slot) |
+| `data/examples/trade_off_demo.csv` | 11 rows of `ti_and_hypothetical.csv` (3 real TI, 8 hypothetical), same columns plus `hours_powered` (5,840 h for the battery-side parts: an illustrative assumption, A29, stated in `source`) | Dashboard "Trade-off demo": 24 scenarios, every figure readable |
 | `data/reference/hypothetical_truth.csv` | The hypothetical suppliers' true FIT and how they were generated | **Evaluation only**; never a model input |
 
 To rebuild the first three:
@@ -134,6 +135,8 @@ one candidate entered in report-summary form (UCC21750's published 0.2 FIT at 55
 | `ea_ev` | optional | eV | Activation energy stated in the report (default: the library's 0.7 eV, A12) |
 | `unit_price_usd` | optional | USD | Purchase price (default: the Sheet2 average for the slot, A14) |
 | `qty_per_vehicle` | optional | count | How many of this part one vehicle uses (default 1, A10); may differ between candidates of a slot |
+| `hours_powered` | optional | h | Hours this part is powered during the vehicle's mission (A29, E39); blank = the mission hours. Must be positive |
+| `op_temp_c` | optional | °C | This part's own operating temperature (A26); replaces the system temperature for this part. Below −273.15 °C is excluded |
 | `basis` | optional | | `test data` (default) or `published`: which evidence to use when an entry gives both and they disagree (A25) |
 | `source` | no | | Where the values come from (not read by the code) |
 
@@ -143,7 +146,7 @@ not simply used, and every run saves `results/tables/runs/<run>_input_check.csv`
 
 | Situation | Result |
 |---|---|
-| Slot not recognized, no name, test temperature blank, duplicate slot + name | excluded |
+| Slot not recognized, no name, test temperature blank, duplicate slot + name, a name already used in another slot (names must be unique), operating temperature below −273.15 °C | excluded |
 | A value that is not a number; negative failures; failures above the sample size; quantity not a whole number ≥ 1; negative price; FIT or MTTF ≤ 0; confidence level outside 0–1 (or 0–100%); `basis` not `test data` / `published` | excluded |
 | Failures blank in raw test data | test data not used (**never assumed to be 0**); the published FIT/MTTF is used if given, else excluded |
 | Test hours or sample size blank | as above |

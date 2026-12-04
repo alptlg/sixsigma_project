@@ -1,0 +1,143 @@
+{
+  "version": 1,
+  "locale": ".UTF-8",
+  "metadata": {
+    "appmode": "python-fastapi",
+    "entrypoint": "dashboard.api.app:app"
+  },
+  "python": {
+    "version": "3.12.14",
+    "package_manager": {
+      "name": "pip",
+      "version": "25.0.1",
+      "package_file": "requirements.txt"
+    }
+  },
+  "environment": {
+    "python": {
+      "requires": "~=3.12.0"
+    }
+  },
+  "files": {
+    "requirements.txt": {
+      "checksum": "ea4d205af368e95ff1d2cbd6d096aeb6"
+    },
+    ".gitattributes": {
+      "checksum": "d3d04ac1b5897688b0d97abfd135aefa"
+    },
+    ".python-version": {
+      "checksum": "61939823fbcc7e8de3b61ab105331baf"
+    },
+    "analysis/plots.py": {
+      "checksum": "ff0ef2964b8b77ddc2fc3cd6572a9e80"
+    },
+    "dashboard/__init__.py": {
+      "checksum": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "dashboard/api/__init__.py": {
+      "checksum": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "dashboard/api/app.py": {
+      "checksum": "827a70a6a454953a75607e7dbddeb9d6"
+    },
+    "dashboard/api/schemas.py": {
+      "checksum": "379dcee95c784e88bc4dd7eb3195f6bf"
+    },
+    "dashboard/api/serialize.py": {
+      "checksum": "9e90b04be80f9645694ba6e8d397054d"
+    },
+    "dashboard/web/dist/assets/index-BPIAWvX4.css": {
+      "checksum": "3ade0f9c99b14548e61bb26f0e95cfc4"
+    },
+    "dashboard/web/dist/assets/index-Btw880wd.js": {
+      "checksum": "4453235c9d6d36622724d37e17da57ae"
+    },
+    "dashboard/web/dist/index.html": {
+      "checksum": "92ef434091ae92dffb0ebb8c1cbf6d63"
+    },
+    "dashboard/web/dist/team/alpomer-tolga-aksit.jpg": {
+      "checksum": "2912f04d76887e5e66a4de3d7b8f00e1"
+    },
+    "dashboard/web/dist/team/janset-erdenbil.jpg": {
+      "checksum": "c85afe023a4522820c6efd927e31b0d4"
+    },
+    "dashboard/web/dist/team/luis-luna.jpg": {
+      "checksum": "0eb17bc502222006c9cd3f8d1a13c71e"
+    },
+    "data/components.csv": {
+      "checksum": "5837c21887d6c8b0d96d58208811fc10"
+    },
+    "data/examples/candidates_example.csv": {
+      "checksum": "e1eba759a8dcff1c1318d46975840539"
+    },
+    "data/examples/hypothetical_suppliers.csv": {
+      "checksum": "68d48615e299252d162e1022814c3f9d"
+    },
+    "data/examples/input_check_demo.csv": {
+      "checksum": "22567f3620cd4040a77efc12f5e47874"
+    },
+    "data/examples/ti_and_hypothetical.csv": {
+      "checksum": "35d598f6e9b43064b2639fd6cd772597"
+    },
+    "data/examples/trade_off_demo.csv": {
+      "checksum": "dc0fe0d476a5ccfd19bc3f54457ae65c"
+    },
+    "data/prices.csv": {
+      "checksum": "7e329431d19a184b95ffa8682b1b3002"
+    },
+    "data/reference/published_fit.csv": {
+      "checksum": "02c17d6afa7ab3c79eddc657364d56f9"
+    },
+    "functions/__init__.py": {
+      "checksum": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "functions/arrhenius.py": {
+      "checksum": "d967046e75bbdaf3dbfdad6f2cbbd90f"
+    },
+    "functions/candidates.py": {
+      "checksum": "92361b5f2e3d188b07b4f33d3b320679"
+    },
+    "functions/evidence.py": {
+      "checksum": "21013a101b303fbb456a8c967993fdaf"
+    },
+    "functions/finance.py": {
+      "checksum": "9b8ebffa68e24789b9f036195426e908"
+    },
+    "functions/hypothetical.py": {
+      "checksum": "bc23dbd9aff821bf9cab2ab56af5af27"
+    },
+    "functions/input_checks.py": {
+      "checksum": "0422b9d5ca83a1db11a27a701065ac15"
+    },
+    "functions/interface.py": {
+      "checksum": "6a9fe046d7f6b93e3f53f74c5d491c33"
+    },
+    "functions/library.py": {
+      "checksum": "51d2e730cd3902e8fd22ea54cb9fd120"
+    },
+    "functions/life_models.py": {
+      "checksum": "caf53aa7b44e72c6b436a4c9e910080d"
+    },
+    "functions/planning.py": {
+      "checksum": "416f57c1524b031d1c905b623566b40e"
+    },
+    "functions/reliability.py": {
+      "checksum": "889125f302587161761e24dd51561886"
+    },
+    "functions/scenarios.py": {
+      "checksum": "10765338658f5429ec3c46083d1984d7"
+    },
+    "functions/significance.py": {
+      "checksum": "b90df94b71dd8c879c623b248edb9144"
+    },
+    "functions/system.py": {
+      "checksum": "a64d11bc73fa2334f9aaaf946aa3eb65"
+    },
+    "functions/validation.py": {
+      "checksum": "382dda0849d101cff6a43c9f33885880"
+    },
+    "functions/verdicts.py": {
+      "checksum": "a13eac6f4880dc924acd0c73cd64c601"
+    }
+  }
+}

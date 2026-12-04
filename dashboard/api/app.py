@@ -13,6 +13,7 @@ matplotlib.use("Agg")             # no screen: figures are drawn to SVG text
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from dashboard.api.schemas import EvaluateRequest, FiguresRequest, PreviewRequest
 from dashboard.api.serialize import (evaluate_payload, examples_payload, figures_payload, library_payload,
@@ -56,11 +57,6 @@ def _logged(route, req, run):
 
 def _parts(parts):
     return [p.model_dump(exclude_none=True) for p in parts]
-
-
-@app.get("/")
-def root():
-    return {"message": "TASER-EV simulator API is running", "docs": "/docs", "dashboard": "http://localhost:5173"}
 
 
 @app.get("/api/health")
@@ -115,3 +111,15 @@ def figures(req: FiguresRequest):
             return figures_payload(_parts(req.parts), s.mission_hours, s.target_r, req.slots or None,
                                    s.fleet_size, s.replacement_cost, req.theme)
     return _logged("/api/figures", req, draw)
+
+
+# The built page (npm run build in dashboard/web) is served by this same app, so on Posit Connect the page and
+# the API are one content item and share one address. Must stay last: the "/" mount only catches what no
+# /api route answered. Without a build (development) the Vite server on port 5173 serves the page instead.
+DIST = Path(__file__).resolve().parents[1] / "web" / "dist"
+if DIST.is_dir():
+    app.mount("/", StaticFiles(directory=DIST, html=True), name="site")
+else:
+    @app.get("/")
+    def root():
+        return {"message": "TASER-EV simulator API is running", "docs": "docs", "dashboard": "http://localhost:5173"}

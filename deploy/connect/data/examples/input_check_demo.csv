@@ -1,0 +1,8 @@
+slot,name,supplier,test_temp_c,test_hours,sample_size,failures,fit,mttf_hours,ref_temp_c,conf_level,ea_ev,source
+ECU MCU,F280049CPZQR,Texas Instruments,125.0,1000.0,1900.0,0.0,6.19,161550888,55,0.6,0.7,parameter_table.xlsx: test data and published FIT (model)
+ECU MCU,R7F7010183AFP-C,Renesas Electronics,150.0,1000.0,231.0,0.0,0.0011,909000000000,55,0.6,0.7,parameter_table.xlsx: test data and published FIT (reference only)
+BMS AFE,LTC6811-1,Analog Devices,125.0,1000.0,37101.0,0.0,33.95,6073756730,55,0.6,0.7,parameter_table.xlsx: test data and published FIT (reference only)
+BMS AFE,ISL78714ANZ-T,Renesas Electronics,125.0,1000.0,3856.0,,3.72,269000000,55,0.6,0.7,parameter_table.xlsx: test data and published FIT (reference only)
+Digital isolator,ADuM141E,Analog Devices,125.0,1000.0,58148.0,1.0,20.23,49916683,55,0.6,0.7,parameter_table.xlsx: test data and published FIT (reference only)
+Temperature sensor,MAX31730,Analog Devices,125.0,1000.0,,0.0,28.1,35574360,25,0.6,0.7,parameter_table.xlsx: test data and published FIT (reference only)
+Gate driver,ADuM4135,Analog Devices,125.0,1000.0,31664.0,0.0,11.28,88652581,55,0.6,0.7,parameter_table.xlsx: test data and published FIT (reference only)

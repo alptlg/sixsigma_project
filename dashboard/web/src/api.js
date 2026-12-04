@@ -14,8 +14,12 @@ export const MOCK = import.meta.env?.VITE_MOCK === '1'
 export const API_URL = import.meta.env?.VITE_API_URL ?? ''
 export const API_COMMAND = '.venv/Scripts/python -m uvicorn dashboard.api.app:app --port 8000'
 
+// With no VITE_API_URL the path is relative ('api/evaluate'), so it resolves under whatever address serves the
+// page: localhost, or a Posit Connect content path like /content/<id>/. An absolute '/api/...' would miss it.
+const url = (path) => (API_URL ? `${API_URL.replace(/\/$/, '')}${path}` : path.replace(/^\//, ''))
+
 async function call(path, body) {
-  const res = await fetch(`${API_URL}${path}`, body === undefined ? undefined : {
+  const res = await fetch(url(path), body === undefined ? undefined : {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   })
   if (!res.ok) {

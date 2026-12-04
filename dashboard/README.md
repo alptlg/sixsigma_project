@@ -104,11 +104,19 @@ from `tests/test_dashboard_api.py` and this README's check.
 
 | Example | Parts | Scenarios (meeting the target) | Recommended | System R, 95% lower bound | Total cost per 1,000 vehicles |
 |---|---|---|---|---|---|
-| Small demo | 6 TI + 2 hypothetical MCUs; AFE and isolator in parallel; gate driver at 85 °C | 3 (3) | Hypothetical B MCU + TI | 0.9999855, 0.9999338 | $62,348 |
+| Small demo | 6 TI + 2 example MCUs; AFE and isolator in parallel; gate driver at 85 °C | 3 (3) | Norvane Devices MCU + TI | 0.9999855, 0.9999338 | $62,348 |
 | All TI | one real TI part per slot, 55 °C, series | 1 (1) | all TI | 0.9999814, 0.9999198 | $64,541 |
-| TI + hypothetical suppliers | TI + 3 hypothetical per slot (`data/examples/ti_and_hypothetical.csv`) | 4,096 (2,954) | MCU Hyp. B, isolator Hyp. A, current sensor Hyp. C, rest TI | 0.9999844, 0.9999290 | $46,308 |
-| Trade-off demo | 3 TI + 8 hypothetical rows (`data/examples/trade_off_demo.csv`) | 24 (12) | TI MCU, Hyp. A AFE, TI isolator, Hyp. C temp. sensor, Hyp. B gate driver, Hyp. C current sensor | 0.9999561, 0.9998104 | $60,384 |
+| TI + example suppliers | TI + 3 example suppliers per slot (`data/examples/ti_and_hypothetical.csv`) | 4,096 (2,954) | MCU ND, isolator VM, current sensor QS, rest TI | 0.9999844, 0.9999290 | $46,308 |
+| Trade-off demo | 3 TI + 8 example rows (`data/examples/trade_off_demo.csv`) | 24 (12) | TI MCU, VM AFE, TI isolator, QS temp. sensor, ND gate driver, QS current sensor | 0.9999561, 0.9998104 | $60,384 |
 | Input-check demo | real report rows, TI + Renesas + ADI (`data/examples/input_check_demo.csv`) | 4 (0) | none meets the target | – | – |
+| Zero failures, small vs large test | 4 example MCUs, 0 failures each, 30 / 77 / 300 / 1,900 devices (`data/examples/zero_failures_demo.csv`) | 4 (2) | Halvern Systems, n = 1,900 | 0.9999863, 0.9999407 | $8,308 |
+| Tied despite different counts | 3 example MCUs, 0 / 2 / 12 failures in 1,900 devices (`data/examples/tied_demo.csv`) | 3 (3) | Norvane Devices (2 failures, cheaper) | 0.9999604, 0.9998754 | $10,371 |
+| Premium vs budget | 3 example MCUs: premium 0 failures, mid-range 3, budget 16 (`data/examples/premium_vs_budget_demo.csv`) | 3 (2) | Veltrix Micro (premium) | 0.9999863, 0.9999407 | $14,508 |
+| Same part, five climates | one example MCU at 35, 55, 85, 105 and 125 °C (`data/examples/hot_climate_demo.csv`) | 5 (3) | the 35 °C row | 0.9999960, 0.9999812 | $7,202 |
+| Activation energy sensitivity | one example MCU at 65 °C, Ea 0.5, 0.7 and 0.9 eV (`data/examples/activation_energy_demo.csv`) | 3 (2) | the 0.9 eV row | 0.9999073, 0.9997084 | $239,944 |
+
+The last five are single-slot science demos. Their suppliers are made-up companies with generated data
+(not real); each isolates one idea, and `tests/test_dashboard_api.py` pins the verdicts below.
 
 **How the total cost is calculated** (per N = 1,000 vehicles, over the warranty t_w = the mission hours):
 
@@ -128,18 +136,18 @@ What each one shows:
     lower bound above it.
   - A part at its own temperature: the gate driver at 85 °C has 0.813 FIT, against 0.0877–1.28 for the TI
     parts at 55 °C.
-  - Two hypothetical suppliers competing with TI for the MCU. Hypothetical B is recommended: it is cheaper
+  - Two example suppliers competing with TI for the MCU. Norvane Devices is recommended: it is cheaper
     and not significantly less reliable.
 - **All TI:** the model's real data (A20) with nothing to choose. The TI MCU alone is the known answer:
   4.70 FIT [0, 25.0] at 55 °C.
-- **TI + hypothetical:**
+- **TI + example suppliers:**
   - Many scenarios. The table shows the first 200 of 4,096.
   - Figure (c) shows the whole cost–reliability cloud.
-  - The hypothetical suppliers are generated (seed 5300) and labelled as such; they are not real data.
+  - The example suppliers have made-up company names (Veltrix Micro, Norvane Devices, Quillon Semi; VM, ND, QS in the heatmap). They are generated (seed 5300); they are not real data.
 - **Trade-off demo:**
-  - 11 of the TI + hypothetical rows (`data/examples/trade_off_demo.csv`): TI or Hyp. A MCU, Hyp. A AFE,
-    TI isolator, Hyp. B or C temperature sensor, Hyp. B or C gate driver, TI / Hyp. A / Hyp. C current sensor.
-  - 24 scenarios, so the heatmap shows every one. The Hyp. C gate driver (about 37 FIT) darkens the System
+  - 11 of the TI + example rows (`data/examples/trade_off_demo.csv`): TI or VM MCU, VM AFE,
+    TI isolator, ND or QS temperature sensor, ND or QS gate driver, TI / VM / QS current sensor.
+  - 24 scenarios, so the heatmap shows every one. The QS gate driver (about 37 FIT) darkens the System
     column wherever it is picked.
   - Hours powered (A29, **illustrative assumption**): the battery-side parts (AFE, isolator, temperature
     sensor, current sensor) are powered 5,840 h, the 2,920 h mission plus 1 h a day of charging for 8 years;
@@ -153,6 +161,25 @@ What each one shows:
     disagree more than 2×. Renesas RH850's 0.0011 FIT is 13,913× off.
   - These are why the non-TI reports are reference only (A20).
   - No scenario meets the 0.999 target: the published values put several parts far from it.
+- **Zero failures, small vs large test:** every supplier reports 0 failures, so the point estimate says
+  nothing; the 95% lower bound on R is what separates them. 30 and 77 devices miss the 0.999 target
+  (the 30-device row also gets the small-test warning), 300 and 1,900 meet it.
+- **Tied despite different counts:**
+  - 0 and 2 failures in 1,900 devices each cannot be told apart by the exact two-rate test, so the two
+    are tied, and the recommendation is the cheaper one (2 failures), not the lower estimate.
+  - 12 failures is significantly worse; its recall risk raises its total cost to about $525,000 even
+    though it still meets the target.
+- **Premium vs budget:**
+  - The budget part is cheapest per unit ($4.80 against $14.50) but misses the target, and its recall
+    risk makes its total cost about $525,000.
+  - The premium part costs $14,508 in total: price alone is the wrong comparison.
+- **Same part, five climates:** identical test data (1 failure in 1,900 devices, 125 °C, 1,000 h) with only
+  the use temperature changing. FIT rises from 1.4 at 35 °C to 526 at 125 °C (AF 387 down to 1.0). The part
+  meets the target up to 85 °C and misses it at 105 and 125 °C. The page takes one temperature per part, so
+  a duty cycle is shown as separate rows, not a weighted average.
+- **Activation energy sensitivity:** identical test data (2 failures in 600 devices, 125 °C) at 65 °C.
+  Ea 0.5 eV misses the target, 0.7 and 0.9 eV meet it: the verdict rests on an assumption (the method's
+  sensitivity rows use 0.5 and 0.9 eV for this reason).
 
 ## If something fails
 

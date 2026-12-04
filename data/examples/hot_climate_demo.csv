@@ -1,0 +1,6 @@
+slot,name,supplier,op_temp_c,test_temp_c,test_hours,sample_size,failures,ea_ev,unit_price_usd,source
+ECU MCU,HYP-HOT-1,"Norvane Devices (arctic, 35 °C)",35,125,1000,1900,1,0.7,7.2,"HYPOTHETICAL, generated for the demo: same test data in every row; only the operating temperature changes; not real data"
+ECU MCU,HYP-HOT-2,"Norvane Devices (temperate, 55 °C)",55,125,1000,1900,1,0.7,7.2,"HYPOTHETICAL, generated for the demo: same test data in every row; only the operating temperature changes; not real data"
+ECU MCU,HYP-HOT-3,"Norvane Devices (warm engine bay, 85 °C)",85,125,1000,1900,1,0.7,7.2,"HYPOTHETICAL, generated for the demo: same test data in every row; only the operating temperature changes; not real data"
+ECU MCU,HYP-HOT-4,"Norvane Devices (hot engine bay, 105 °C)",105,125,1000,1900,1,0.7,7.2,"HYPOTHETICAL, generated for the demo: same test data in every row; only the operating temperature changes; not real data"
+ECU MCU,HYP-HOT-5,"Norvane Devices (worst case, 125 °C)",125,125,1000,1900,1,0.7,7.2,"HYPOTHETICAL, generated for the demo: same test data in every row; only the operating temperature changes; not real data"

@@ -80,7 +80,7 @@ def library_payload():
 
 
 # --- Example systems (PRD F15, GET /api/examples) ---------------------------------------------------------
-# Built from the team's own files; every hypothetical supplier is labelled as such in its source file.
+# Built from the team's own files; every made-up supplier is labelled as generated in its source file.
 EXAMPLES_DIR = Path(__file__).resolve().parents[2] / "data" / "examples"
 PART_KEYS = ("slot", "manufacturer", "op_temp_c", "test_temp_c", "test_hours", "sample_size", "failures",
              "ea_ev", "unit_price_usd", "qty_per_vehicle", "hours_powered", "fit", "mttf_hours", "ref_temp_c", "conf_level", "basis")
@@ -88,7 +88,7 @@ PART_KEYS = ("slot", "manufacturer", "op_temp_c", "test_temp_c", "test_hours", "
 
 def example_system(library):
     """The small demo: the six real TI parts at their prefill values (55 C), the gate driver at 85 C (it sits
-    on the inverter), plus two hypothetical MCU suppliers (HYPOTHETICAL, generated, not real data); the AFE
+    on the inverter), plus two example MCU suppliers (made-up names, generated, not real data); the AFE
     and the digital isolator wired in parallel. 3 MCUs x 1 x ... = 3 scenarios."""
     parts = []
     for s in library["slots"]:
@@ -108,7 +108,8 @@ def _csv_parts(d, prices=None):
     prices = load_prices() if prices is None else prices
     out = []
     for _, r in d.iterrows():
-        p = {"slot": r["slot"], "manufacturer": r["supplier"], "op_temp_c": DEFAULT_OP_TEMP_C, "qty_per_vehicle": 1}
+        op = r["op_temp_c"] if "op_temp_c" in r.index and pd.notna(r["op_temp_c"]) else DEFAULT_OP_TEMP_C
+        p = {"slot": r["slot"], "manufacturer": r["supplier"], "op_temp_c": op, "qty_per_vehicle": 1}
         for k in PART_KEYS:
             if k in r.index and k not in p and pd.notna(r[k]):
                 p[k] = r[k]
@@ -129,18 +130,21 @@ def examples_payload(library=None):
     mixed = _csv_parts(pd.read_csv(EXAMPLES_DIR / "ti_and_hypothetical.csv"))
     demo = _csv_parts(pd.read_csv(EXAMPLES_DIR / "input_check_demo.csv"))
     trade = _csv_parts(pd.read_csv(EXAMPLES_DIR / "trade_off_demo.csv"))
+    zero_fail, tied, premium, hot, act_e = (pd.read_csv(EXAMPLES_DIR / f) for f in (
+        "zero_failures_demo.csv", "tied_demo.csv", "premium_vs_budget_demo.csv", "hot_climate_demo.csv",
+        "activation_energy_demo.csv"))
     ex = [
         {"id": "small", "title": "Small demo",
-         "description": "The six real TI parts, the gate driver at 85 °C, two hypothetical MCU suppliers; "
+         "description": "The six real TI parts, the gate driver at 85 °C, two example MCU suppliers; "
                         "the AFE and the isolator in parallel.", "parts": small, "arrangement": small_arr},
         {"id": "all_ti", "title": "All TI",
          "description": "One real TI part per slot at 55 °C, all in series: the model's real data (A20).",
          "parts": all_ti, "arrangement": {}},
-        {"id": "ti_hyp", "title": "TI + hypothetical suppliers",
-         "description": "The real TI part plus three hypothetical suppliers per slot (generated, not real data; "
-                        "data/examples/ti_and_hypothetical.csv).", "parts": mixed, "arrangement": {}},
+        {"id": "ti_hyp", "title": "TI + example suppliers",
+         "description": "The real TI part plus three example suppliers per slot (made-up company names, generated, not real data).",
+         "parts": mixed, "arrangement": {}},
         {"id": "trade_off", "title": "Trade-off demo",
-         "description": "24 scenarios from the TI + hypothetical rows (data/examples/trade_off_demo.csv), picked so every "
+         "description": "24 scenarios from the TI + example rows (data/examples/trade_off_demo.csv), picked so every "
                         "figure is readable: some scenarios meet the target, some miss it, and a weak gate driver "
                         "makes a recall likely. The battery-side parts are powered 5,840 h (illustrative: also while "
                         "charging, A29).", "parts": trade, "arrangement": {}},
@@ -149,6 +153,33 @@ def examples_payload(library=None):
                         "have a blank in their test data, so their published value is used; four are flagged where "
                         "the test data and the published FIT disagree more than 2x.",
          "parts": demo, "arrangement": {}},
+        # Science demos: one ECU MCU slot each, made-up company names, generated data (not real)
+        {"id": "zero_failures", "title": "Zero failures, small vs large test",
+         "description": "Four example suppliers, every test with 0 failures; only the number of devices tested "
+                        "differs (30 to 1,900). The estimates all look excellent, but the 95% bound only clears "
+                        "the target once the test is big enough.", "parts": _csv_parts(zero_fail), "arrangement": {}},
+        {"id": "tied", "title": "Tied despite different counts",
+         "description": "Three example suppliers with 0, 2 and 12 failures in 1,900 devices each. The exact test "
+                        "cannot separate 0 from 2 (tied), so the recommendation is the cheaper of the two, not "
+                        "the one with the lower estimate. 12 failures is significantly worse and carries a "
+                        "recall risk.", "parts": _csv_parts(tied), "arrangement": {}},
+        {"id": "premium", "title": "Premium vs budget",
+         "description": "A premium supplier with 0 failures in 1,900 devices against a mid-range and a budget "
+                        "supplier. The budget part is cheapest per unit but misses the target and carries a "
+                        "recall risk, so its total cost per 1,000 vehicles is far higher than the premium "
+                        "part's.",
+         "parts": _csv_parts(premium), "arrangement": {}},
+        {"id": "hot_climate", "title": "Same part, five climates",
+         "description": "One example part with identical test data, used at 35, 55, 85, 105 and 125 °C. Arrhenius "
+                        "acceleration shrinks as the use temperature rises, so the same part passes the target "
+                        "in a cool car and fails in a hot engine bay. The page takes one operating temperature "
+                        "per part, so a duty cycle is shown as separate rows.",
+         "parts": _csv_parts(hot), "arrangement": {}},
+        {"id": "activation_energy", "title": "Activation energy sensitivity",
+         "description": "One example part, identical test data, assumed activation energy 0.5, 0.7 and 0.9 eV. "
+                        "At 0.5 eV the part misses the target; at 0.7 and 0.9 it meets it. The verdict rests on "
+                        "an assumption, which is why 0.5 and 0.9 eV are sensitivity rows in the method.",
+         "parts": _csv_parts(act_e), "arrangement": {}},
     ]
     return clean({"examples": [{**e, "system": system} for e in ex]})
 
@@ -227,7 +258,7 @@ SHORT_SLOT = {"ECU MCU": "MCU", "BMS AFE": "AFE", "Digital isolator": "Isolator"
 
 
 def short_maker(m):
-    """A supplier name short enough for a heatmap cell: "Hypothetical A" -> "Hyp. A", "Texas Instruments" -> "TI"."""
+    """A supplier name short enough for a heatmap cell: "Veltrix Micro" -> "VM", "Texas Instruments" -> "TI"."""
     words = str(m).split()
     if len(str(m)) <= 10:
         return str(m)

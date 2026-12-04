@@ -75,7 +75,7 @@ def library():
 
 @app.get("/api/examples")
 def examples():
-    """The example systems for the demo (PRD F15): small demo, all TI, TI + hypothetical, input-check demo."""
+    """The example systems for the demo (PRD F15): small demo, all TI, TI + example suppliers, input-check demo."""
     global _EXAMPLES
     if _EXAMPLES is None:
         _EXAMPLES = _logged("/api/examples", None, lambda: examples_payload(library()))

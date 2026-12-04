@@ -23,10 +23,15 @@
 #      part prices uses 0.75-1.25 times its Sheet2 average.
 # The true FIT is stated at 55 C (fit_true_55c); true_fit_at() moves it to any condition with the same
 # Arrhenius model (E2, E6) the simulator uses, so the known truth works at the user's temperature.
-# Every supplier is labelled "Hypothetical"; its true FIT is kept apart from the simulator's input.
+# Every supplier gets a made-up company name (SUPPLIER_NAMES, the same three in every slot; not real companies).
+# The source column of every row still says generated, not real data. The true FIT is kept apart from the
+# simulator's input.
 
 import numpy as np
 import pandas as pd
+
+# Shown to users in place of "supplier A, B, C". Made up; check a name against real companies before changing it.
+SUPPLIER_NAMES = {"A": "Veltrix Micro", "B": "Norvane Devices", "C": "Quillon Semi"}
 
 from functions.arrhenius import EA_MODE, accel_factor, effective_af
 from functions.candidates import load_prices
@@ -129,7 +134,7 @@ def hypothetical_suppliers(seed=SEED, size=POP_SIZE, spread=SPREAD, library=None
         picked["unit_price_usd"] = hypothetical_prices(slot, len(picked), price_rng)
         for _, r in picked.iterrows():
             name = f"HYP-{SLOT_CODE[slot]}-{r['letter']}"
-            supplier = f"Hypothetical {r['letter']}"
+            supplier = SUPPLIER_NAMES[r["letter"]]
             cands.append({"slot": slot, "name": name, "supplier": supplier, "test_temp_c": r["test_temp_c"],
                           "test_hours": r["test_hours"], "sample_size": r["sample_size"],
                           "failures": int(r["failures"]), "ea_ev": EA_MODE, "unit_price_usd": r["unit_price_usd"],

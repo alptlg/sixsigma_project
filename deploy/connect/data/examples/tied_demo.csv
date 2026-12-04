@@ -1,0 +1,4 @@
+slot,name,supplier,op_temp_c,test_temp_c,test_hours,sample_size,failures,ea_ev,unit_price_usd,source
+ECU MCU,HYP-TIE-1,Veltrix Micro,55,125,1000,1900,0,0.7,14.2,"HYPOTHETICAL, generated for the demo: 0 failures in 1,900 devices; not real data"
+ECU MCU,HYP-TIE-2,Norvane Devices,55,125,1000,1900,2,0.7,6.4,"HYPOTHETICAL, generated for the demo: 2 failures in 1,900 devices, not significantly worse; not real data"
+ECU MCU,HYP-TIE-3,Quillon Semi,55,125,1000,1900,12,0.7,5.6,"HYPOTHETICAL, generated for the demo: 12 failures in 1,900 devices, significantly worse; not real data"

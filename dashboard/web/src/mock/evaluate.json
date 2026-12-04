@@ -69,14 +69,14 @@
   {
    "entry": 7,
    "slot": "ECU MCU",
-   "name": "Hypothetical A [ECU MCU]",
+   "name": "Veltrix Micro [ECU MCU]",
    "status": "used",
    "reasons": ""
   },
   {
    "entry": 8,
    "slot": "ECU MCU",
-   "name": "Hypothetical B [ECU MCU]",
+   "name": "Norvane Devices [ECU MCU]",
    "status": "used",
    "reasons": ""
   }
@@ -166,7 +166,7 @@
   },
   {
    "slot": "ECU MCU",
-   "name": "Hypothetical B [ECU MCU]",
+   "name": "Norvane Devices [ECU MCU]",
    "evidence": "raw test data",
    "op_temp_c": 55.0,
    "arrangement": "series",
@@ -220,7 +220,7 @@
   },
   {
    "slot": "ECU MCU",
-   "name": "Hypothetical A [ECU MCU]",
+   "name": "Veltrix Micro [ECU MCU]",
    "evidence": "raw test data",
    "op_temp_c": 55.0,
    "arrangement": "series",
@@ -306,7 +306,7 @@
   {
    "scenario": 1,
    "recommended": true,
-   "combination": "Hypothetical B [ECU MCU] + Texas Instruments [BMS AFE] + Texas Instruments [Digital isolator] + Texas Instruments [Temperature sensor] + Texas Instruments [Gate driver] + Texas Instruments [Current sensor]",
+   "combination": "Norvane Devices [ECU MCU] + Texas Instruments [BMS AFE] + Texas Instruments [Digital isolator] + Texas Instruments [Temperature sensor] + Texas Instruments [Gate driver] + Texas Instruments [Current sensor]",
    "system_r_mission_estimate": 0.9999854711548958,
    "system_r_mission_lower": 0.9999206435790292,
    "system_r_mission_upper": 0.9999997934208379,
@@ -325,7 +325,7 @@
    "total_cost_lower": 62340.10742116428,
    "total_cost_upper": 71862.18909633264,
    "parts": {
-    "ECU MCU": "Hypothetical B [ECU MCU]",
+    "ECU MCU": "Norvane Devices [ECU MCU]",
     "BMS AFE": "Texas Instruments [BMS AFE]",
     "Digital isolator": "Texas Instruments [Digital isolator]",
     "Temperature sensor": "Texas Instruments [Temperature sensor]",
@@ -366,7 +366,7 @@
   {
    "scenario": 3,
    "recommended": false,
-   "combination": "Hypothetical A [ECU MCU] + Texas Instruments [BMS AFE] + Texas Instruments [Digital isolator] + Texas Instruments [Temperature sensor] + Texas Instruments [Gate driver] + Texas Instruments [Current sensor]",
+   "combination": "Veltrix Micro [ECU MCU] + Texas Instruments [BMS AFE] + Texas Instruments [Digital isolator] + Texas Instruments [Temperature sensor] + Texas Instruments [Gate driver] + Texas Instruments [Current sensor]",
    "system_r_mission_estimate": 0.9998741006926443,
    "system_r_mission_lower": 0.9993003252441145,
    "system_r_mission_upper": 0.9999969735714215,
@@ -385,7 +385,7 @@
    "total_cost_lower": 66801.5737435626,
    "total_cost_upper": 587189.0062330953,
    "parts": {
-    "ECU MCU": "Hypothetical A [ECU MCU]",
+    "ECU MCU": "Veltrix Micro [ECU MCU]",
     "BMS AFE": "Texas Instruments [BMS AFE]",
     "Digital isolator": "Texas Instruments [Digital isolator]",
     "Temperature sensor": "Texas Instruments [Temperature sensor]",
@@ -397,13 +397,13 @@
  "circuits": [
   {
    "scenario": 1,
-   "combination": "Hypothetical B [ECU MCU] + Texas Instruments [BMS AFE] + Texas Instruments [Digital isolator] + Texas Instruments [Temperature sensor] + Texas Instruments [Gate driver] + Texas Instruments [Current sensor]",
+   "combination": "Norvane Devices [ECU MCU] + Texas Instruments [BMS AFE] + Texas Instruments [Digital isolator] + Texas Instruments [Temperature sensor] + Texas Instruments [Gate driver] + Texas Instruments [Current sensor]",
    "recommended": true,
    "blocks": [
     {
      "slot": "ECU MCU",
-     "name": "Hypothetical B [ECU MCU]",
-     "manufacturer": "Hypothetical B",
+     "name": "Norvane Devices [ECU MCU]",
+     "manufacturer": "Norvane Devices",
      "arrangement": "series",
      "qty": 1,
      "r_estimate": 0.999991840591383,
@@ -663,13 +663,13 @@
   },
   {
    "scenario": 3,
-   "combination": "Hypothetical A [ECU MCU] + Texas Instruments [BMS AFE] + Texas Instruments [Digital isolator] + Texas Instruments [Temperature sensor] + Texas Instruments [Gate driver] + Texas Instruments [Current sensor]",
+   "combination": "Veltrix Micro [ECU MCU] + Texas Instruments [BMS AFE] + Texas Instruments [Digital isolator] + Texas Instruments [Temperature sensor] + Texas Instruments [Gate driver] + Texas Instruments [Current sensor]",
    "recommended": false,
    "blocks": [
     {
      "slot": "ECU MCU",
-     "name": "Hypothetical A [ECU MCU]",
-     "manufacturer": "Hypothetical A",
+     "name": "Veltrix Micro [ECU MCU]",
+     "manufacturer": "Veltrix Micro",
      "arrangement": "series",
      "qty": 1,
      "r_estimate": 0.9998804694197542,

@@ -38,22 +38,22 @@
       "checksum": "d41d8cd98f00b204e9800998ecf8427e"
     },
     "dashboard/api/app.py": {
-      "checksum": "827a70a6a454953a75607e7dbddeb9d6"
+      "checksum": "d8da1cf8409bc3c97c92bb04c62e9f09"
     },
     "dashboard/api/schemas.py": {
       "checksum": "379dcee95c784e88bc4dd7eb3195f6bf"
     },
     "dashboard/api/serialize.py": {
-      "checksum": "9e90b04be80f9645694ba6e8d397054d"
+      "checksum": "c48bc545d306b71869faf0b9386cb5d3"
     },
     "dashboard/web/dist/assets/index-BPIAWvX4.css": {
       "checksum": "3ade0f9c99b14548e61bb26f0e95cfc4"
     },
-    "dashboard/web/dist/assets/index-Btw880wd.js": {
-      "checksum": "4453235c9d6d36622724d37e17da57ae"
+    "dashboard/web/dist/assets/index-tJh5WI0u.js": {
+      "checksum": "19808518b7aeaa9d3528be07f36525e5"
     },
     "dashboard/web/dist/index.html": {
-      "checksum": "92ef434091ae92dffb0ebb8c1cbf6d63"
+      "checksum": "1409bae1db1a687ce699638bb3c501ff"
     },
     "dashboard/web/dist/team/alpomer-tolga-aksit.jpg": {
       "checksum": "2912f04d76887e5e66a4de3d7b8f00e1"
@@ -67,20 +67,35 @@
     "data/components.csv": {
       "checksum": "5837c21887d6c8b0d96d58208811fc10"
     },
+    "data/examples/activation_energy_demo.csv": {
+      "checksum": "87c361e6ffb437535fa755783a88dc90"
+    },
     "data/examples/candidates_example.csv": {
       "checksum": "e1eba759a8dcff1c1318d46975840539"
     },
+    "data/examples/hot_climate_demo.csv": {
+      "checksum": "bb3324500c7e3f945d5ecba21eb28394"
+    },
     "data/examples/hypothetical_suppliers.csv": {
-      "checksum": "68d48615e299252d162e1022814c3f9d"
+      "checksum": "fe44abfb2f0933073b8684b539781bf6"
     },
     "data/examples/input_check_demo.csv": {
       "checksum": "22567f3620cd4040a77efc12f5e47874"
     },
+    "data/examples/premium_vs_budget_demo.csv": {
+      "checksum": "60cab55f8c291a925d58779b3299ad4f"
+    },
     "data/examples/ti_and_hypothetical.csv": {
-      "checksum": "35d598f6e9b43064b2639fd6cd772597"
+      "checksum": "0ddaf5194f770c9f997ea7751dd4a96f"
+    },
+    "data/examples/tied_demo.csv": {
+      "checksum": "e64f363425325f9f48833e1813f5d37f"
     },
     "data/examples/trade_off_demo.csv": {
-      "checksum": "dc0fe0d476a5ccfd19bc3f54457ae65c"
+      "checksum": "9ae8106fa4d5269a1cfe2292d392cbd6"
+    },
+    "data/examples/zero_failures_demo.csv": {
+      "checksum": "24d15507841ad9a81f96971383da05f4"
     },
     "data/prices.csv": {
       "checksum": "7e329431d19a184b95ffa8682b1b3002"
@@ -104,7 +119,7 @@
       "checksum": "9b8ebffa68e24789b9f036195426e908"
     },
     "functions/hypothetical.py": {
-      "checksum": "bc23dbd9aff821bf9cab2ab56af5af27"
+      "checksum": "4660e2f414da8c6dbe5bdde0a787311d"
     },
     "functions/input_checks.py": {
       "checksum": "0422b9d5ca83a1db11a27a701065ac15"

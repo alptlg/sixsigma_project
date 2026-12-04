@@ -7,7 +7,7 @@ import pytest
 
 from functions.arrhenius import accel_factor
 from functions.candidates import library_candidate, select
-from functions.hypothetical import (DESIGNS, SPREAD, anchors, hypothetical_suppliers, pick_three,
+from functions.hypothetical import (DESIGNS, SPREAD, SUPPLIER_NAMES, anchors, hypothetical_suppliers, pick_three,
                                     population)
 from functions.interface import CANDIDATE_COLUMNS
 from functions.library import SLOTS, load_library
@@ -61,7 +61,7 @@ def test_hypothetical_suppliers_reproducible_and_labelled():
     c2, _ = hypothetical_suppliers()
     assert c1.equals(c2)                                      # fixed seed 5300
     assert len(c1) == 18 and (c1.groupby("slot").size() == 3).all()
-    assert c1["supplier"].str.startswith("Hypothetical").all()
+    assert c1["supplier"].isin(SUPPLIER_NAMES.values()).all()   # made-up company names, not real ones
     assert c1["source"].str.contains("HYPOTHETICAL").all()
     assert "fit_true" not in c1.columns                        # the truth is not a simulator input
     assert set(c1.columns) - {"source"} <= set(CANDIDATE_COLUMNS)

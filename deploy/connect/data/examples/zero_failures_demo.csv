@@ -1,0 +1,5 @@
+slot,name,supplier,op_temp_c,test_temp_c,test_hours,sample_size,failures,ea_ev,unit_price_usd,source
+ECU MCU,HYP-ZER-1,Veltrix Micro (n=30),55,125,1000,30,0,0.7,6.4,"HYPOTHETICAL, generated for the demo: 0 failures in every test, only the number of devices tested differs; not real data"
+ECU MCU,HYP-ZER-2,Norvane Devices (n=77),55,125,1000,77,0,0.7,6.9,"HYPOTHETICAL, generated for the demo: 0 failures in every test, only the number of devices tested differs; not real data"
+ECU MCU,HYP-ZER-3,Quillon Semi (n=300),55,125,1000,300,0,0.7,7.6,"HYPOTHETICAL, generated for the demo: 0 failures in every test, only the number of devices tested differs; not real data"
+ECU MCU,HYP-ZER-4,Halvern Systems (n=1900),55,125,1000,1900,0,0.7,8.3,"HYPOTHETICAL, generated for the demo: 0 failures in every test, only the number of devices tested differs; not real data"

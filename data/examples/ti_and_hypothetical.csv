@@ -1,25 +1,25 @@
 slot,name,supplier,test_temp_c,test_hours,sample_size,failures,ea_ev,source,unit_price_usd
 ECU MCU,F280049CPZQR,Texas Instruments,125.0,1000.0,1900.0,0,0.7,"parameter_table.xlsx (raw HTOL data, real TI part)",
-ECU MCU,HYP-MCU-A,Hypothetical A,150.0,408.0,231.0,1,0.7,"HYPOTHETICAL, generated (seed 5300): AEC-Q100 Grade 1 (150 C, 408 h), price within the slot's Sheet2 range; not real data",10.48
-ECU MCU,HYP-MCU-B,Hypothetical B,125.0,1000.0,4609.0,1,0.7,"HYPOTHETICAL, generated (seed 5300): pooled family data, price within the slot's Sheet2 range; not real data",6.02
-ECU MCU,HYP-MCU-C,Hypothetical C,150.0,408.0,231.0,0,0.7,"HYPOTHETICAL, generated (seed 5300): AEC-Q100 Grade 1 (150 C, 408 h), price within the slot's Sheet2 range; not real data",9.44
+ECU MCU,HYP-MCU-A,Veltrix Micro,150.0,408.0,231.0,1,0.7,"HYPOTHETICAL, generated (seed 5300): AEC-Q100 Grade 1 (150 C, 408 h), price within the slot's Sheet2 range; not real data",10.48
+ECU MCU,HYP-MCU-B,Norvane Devices,125.0,1000.0,4609.0,1,0.7,"HYPOTHETICAL, generated (seed 5300): pooled family data, price within the slot's Sheet2 range; not real data",6.02
+ECU MCU,HYP-MCU-C,Quillon Semi,150.0,408.0,231.0,0,0.7,"HYPOTHETICAL, generated (seed 5300): AEC-Q100 Grade 1 (150 C, 408 h), price within the slot's Sheet2 range; not real data",9.44
 BMS AFE,BQ79656PAPRQ1,Texas Instruments,125.0,1000.0,101758.0,0,0.7,"parameter_table.xlsx (raw HTOL data, real TI part)",
-BMS AFE,HYP-AFE-A,Hypothetical A,125.0,1000.0,6215.0,0,0.7,"HYPOTHETICAL, generated (seed 5300): pooled family data, price within the slot's Sheet2 range; not real data",18.35
-BMS AFE,HYP-AFE-B,Hypothetical B,125.0,1000.0,1798.0,0,0.7,"HYPOTHETICAL, generated (seed 5300): pooled family data, price within the slot's Sheet2 range; not real data",18.1
-BMS AFE,HYP-AFE-C,Hypothetical C,125.0,1000.0,1822.0,0,0.7,"HYPOTHETICAL, generated (seed 5300): pooled family data, price within the slot's Sheet2 range; not real data",18.28
+BMS AFE,HYP-AFE-A,Veltrix Micro,125.0,1000.0,6215.0,0,0.7,"HYPOTHETICAL, generated (seed 5300): pooled family data, price within the slot's Sheet2 range; not real data",18.35
+BMS AFE,HYP-AFE-B,Norvane Devices,125.0,1000.0,1798.0,0,0.7,"HYPOTHETICAL, generated (seed 5300): pooled family data, price within the slot's Sheet2 range; not real data",18.1
+BMS AFE,HYP-AFE-C,Quillon Semi,125.0,1000.0,1822.0,0,0.7,"HYPOTHETICAL, generated (seed 5300): pooled family data, price within the slot's Sheet2 range; not real data",18.28
 Digital isolator,ISO7741QDWRQ1,Texas Instruments,125.0,1000.0,87285.0,0,0.7,"parameter_table.xlsx (raw HTOL data, real TI part)",
-Digital isolator,HYP-ISO-A,Hypothetical A,125.0,1000.0,65603.0,0,0.7,"HYPOTHETICAL, generated (seed 5300): pooled family data, price within the slot's Sheet2 range; not real data",2.4
-Digital isolator,HYP-ISO-B,Hypothetical B,125.0,1000.0,38903.0,2,0.7,"HYPOTHETICAL, generated (seed 5300): pooled family data, price within the slot's Sheet2 range; not real data",3.49
-Digital isolator,HYP-ISO-C,Hypothetical C,150.0,1000.0,231.0,0,0.7,"HYPOTHETICAL, generated (seed 5300): AEC-Q100 Grade 0, price within the slot's Sheet2 range; not real data",3.68
+Digital isolator,HYP-ISO-A,Veltrix Micro,125.0,1000.0,65603.0,0,0.7,"HYPOTHETICAL, generated (seed 5300): pooled family data, price within the slot's Sheet2 range; not real data",2.4
+Digital isolator,HYP-ISO-B,Norvane Devices,125.0,1000.0,38903.0,2,0.7,"HYPOTHETICAL, generated (seed 5300): pooled family data, price within the slot's Sheet2 range; not real data",3.49
+Digital isolator,HYP-ISO-C,Quillon Semi,150.0,1000.0,231.0,0,0.7,"HYPOTHETICAL, generated (seed 5300): AEC-Q100 Grade 0, price within the slot's Sheet2 range; not real data",3.68
 Temperature sensor,TMP4719QDGSRQ1,Texas Instruments,125.0,1000.0,101758.0,0,0.7,"parameter_table.xlsx (raw HTOL data, real TI part)",
-Temperature sensor,HYP-TMP-A,Hypothetical A,125.0,1000.0,2638.0,0,0.7,"HYPOTHETICAL, generated (seed 5300): pooled family data, price within the slot's Sheet2 range; not real data",2.21
-Temperature sensor,HYP-TMP-B,Hypothetical B,125.0,1000.0,95219.0,0,0.7,"HYPOTHETICAL, generated (seed 5300): pooled family data, price within the slot's Sheet2 range; not real data",2.66
-Temperature sensor,HYP-TMP-C,Hypothetical C,125.0,1000.0,22704.0,0,0.7,"HYPOTHETICAL, generated (seed 5300): pooled family data, price within the slot's Sheet2 range; not real data",2.19
+Temperature sensor,HYP-TMP-A,Veltrix Micro,125.0,1000.0,2638.0,0,0.7,"HYPOTHETICAL, generated (seed 5300): pooled family data, price within the slot's Sheet2 range; not real data",2.21
+Temperature sensor,HYP-TMP-B,Norvane Devices,125.0,1000.0,95219.0,0,0.7,"HYPOTHETICAL, generated (seed 5300): pooled family data, price within the slot's Sheet2 range; not real data",2.66
+Temperature sensor,HYP-TMP-C,Quillon Semi,125.0,1000.0,22704.0,0,0.7,"HYPOTHETICAL, generated (seed 5300): pooled family data, price within the slot's Sheet2 range; not real data",2.19
 Gate driver,UCC21750QDWRQ1,Texas Instruments,125.0,1000.0,87285.0,0,0.7,"parameter_table.xlsx (raw HTOL data, real TI part)",
-Gate driver,HYP-GDR-A,Hypothetical A,125.0,1000.0,20705.0,0,0.7,"HYPOTHETICAL, generated (seed 5300): pooled family data, price within the slot's Sheet2 range; not real data",7.95
-Gate driver,HYP-GDR-B,Hypothetical B,125.0,1000.0,4112.0,0,0.7,"HYPOTHETICAL, generated (seed 5300): pooled family data, price within the slot's Sheet2 range; not real data",6.96
-Gate driver,HYP-GDR-C,Hypothetical C,125.0,1000.0,231.0,0,0.7,"HYPOTHETICAL, generated (seed 5300): AEC-Q100 Grade 1, price within the slot's Sheet2 range; not real data",9.1
+Gate driver,HYP-GDR-A,Veltrix Micro,125.0,1000.0,20705.0,0,0.7,"HYPOTHETICAL, generated (seed 5300): pooled family data, price within the slot's Sheet2 range; not real data",7.95
+Gate driver,HYP-GDR-B,Norvane Devices,125.0,1000.0,4112.0,0,0.7,"HYPOTHETICAL, generated (seed 5300): pooled family data, price within the slot's Sheet2 range; not real data",6.96
+Gate driver,HYP-GDR-C,Quillon Semi,125.0,1000.0,231.0,0,0.7,"HYPOTHETICAL, generated (seed 5300): AEC-Q100 Grade 1, price within the slot's Sheet2 range; not real data",9.1
 Current sensor,TMCS1101A4UQDRQ1,Texas Instruments,125.0,1000.0,6973.0,0,0.7,"parameter_table.xlsx (raw HTOL data, real TI part)",
-Current sensor,HYP-CUR-A,Hypothetical A,125.0,1000.0,231.0,0,0.7,"HYPOTHETICAL, generated (seed 5300): AEC-Q100 Grade 1, price within the slot's Sheet2 range; not real data",19.13
-Current sensor,HYP-CUR-B,Hypothetical B,125.0,1000.0,231.0,0,0.7,"HYPOTHETICAL, generated (seed 5300): AEC-Q100 Grade 1, price within the slot's Sheet2 range; not real data",20.61
-Current sensor,HYP-CUR-C,Hypothetical C,125.0,1000.0,4163.0,0,0.7,"HYPOTHETICAL, generated (seed 5300): pooled family data, price within the slot's Sheet2 range; not real data",13.59
+Current sensor,HYP-CUR-A,Veltrix Micro,125.0,1000.0,231.0,0,0.7,"HYPOTHETICAL, generated (seed 5300): AEC-Q100 Grade 1, price within the slot's Sheet2 range; not real data",19.13
+Current sensor,HYP-CUR-B,Norvane Devices,125.0,1000.0,231.0,0,0.7,"HYPOTHETICAL, generated (seed 5300): AEC-Q100 Grade 1, price within the slot's Sheet2 range; not real data",20.61
+Current sensor,HYP-CUR-C,Quillon Semi,125.0,1000.0,4163.0,0,0.7,"HYPOTHETICAL, generated (seed 5300): pooled family data, price within the slot's Sheet2 range; not real data",13.59

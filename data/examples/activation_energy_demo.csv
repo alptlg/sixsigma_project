@@ -1,0 +1,4 @@
+slot,name,supplier,op_temp_c,test_temp_c,test_hours,sample_size,failures,ea_ev,unit_price_usd,source
+ECU MCU,HYP-ACT-1,Quillon Semi (Ea 0.5 eV),65,125,1000,600,2,0.5,7.2,"HYPOTHETICAL, generated for the demo: same test data in every row; only the assumed activation energy changes; not real data"
+ECU MCU,HYP-ACT-2,Quillon Semi (Ea 0.7 eV),65,125,1000,600,2,0.7,7.2,"HYPOTHETICAL, generated for the demo: same test data in every row; only the assumed activation energy changes; not real data"
+ECU MCU,HYP-ACT-3,Quillon Semi (Ea 0.9 eV),65,125,1000,600,2,0.9,7.2,"HYPOTHETICAL, generated for the demo: same test data in every row; only the assumed activation energy changes; not real data"

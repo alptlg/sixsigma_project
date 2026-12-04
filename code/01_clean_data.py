@@ -71,11 +71,28 @@ FAMILY_PRICE = {
     "Renesas RH850": ("R7F7016843AFP-C#BA1", "price is a family proxy (R7F7016843AFP-C#BA1)"),
 }
 
+# A20 [DECIDED, team 2026-12-03]: role of each library part. Only the TI rows are the model's real data:
+# their test data reproduces TI's published FITs (Section 11b). The other suppliers' rows are kept as
+# "reference only": they lack parameters or report their FIT on a basis we cannot recover (Section 14), so
+# they show why a common basis is needed but are not used as candidates in results. Hypothetical suppliers
+# (generated from the TI parts) give the multi-supplier comparison instead. Part or family -> reason.
+MODEL_SUPPLIER = "Texas Instruments"
+REFERENCE_REASON = {
+    "Renesas RH850": ("test data matches the Renesas report, but the published 0.0011 FIT is a process-level "
+                      "basic failure rate, not derived from that test (about 15 FIT from the test)"),
+    "LTC6811-1": ("table sample size (37,101) is 107x the basis the published 33.95 FIT implies, and the "
+                  "row's MTBF (0.165 FIT) contradicts its FIT"),
+    "ADuM141E": "table sample size (58,148) is 45x the basis the published 20.23 FIT implies; source not checked",
+    "ADuM4135": "table sample size (31,664) is 30x the basis the published 11.28 FIT implies; FIT not verified",
+    "ISL78714ANZ-T": "failures blank in the raw table",
+    "MAX31730": "sample size blank in the raw table",
+}
+
 # Model inputs: what the simulator reads (data/components.csv)
 COLUMNS = [
     "slot", "supplier", "part", "raw_part", "family",
     "test_temp_c", "test_hours", "sample_size", "failures", "ea_ev",
-    "htol_sample_size", "unit_price_usd", "price_part", "source", "usable", "flag",
+    "htol_sample_size", "unit_price_usd", "price_part", "source", "usable", "role", "flag",
 ]
 
 # Published-FIT reference (data/reference/published_fit.csv): kept in the repo, not used by the model
@@ -195,6 +212,13 @@ def build_library(raw, prices, verification):
             lib.at[i, "flags"].insert(0, f"MISSING {', '.join(gaps)} in raw table: excluded from simulation")
         if lib.at[i, "failures"] > 0:
             lib.at[i, "flags"].append(f"{int(lib.at[i, 'failures'])} failure(s) in HTOL")
+    # A20: TI rows are the model's real data; the rest are reference only, with the reason
+    lib["role"] = np.where(lib["supplier"] == MODEL_SUPPLIER, "model", "reference only")
+    for i in lib.index[lib["role"] == "reference only"]:
+        reason = REFERENCE_REASON.get(lib.at[i, "part"], REFERENCE_REASON.get(lib.at[i, "family"]))
+        if reason is None:
+            raise ValueError(f"{lib.at[i, 'part']}: non-TI part needs a reason in REFERENCE_REASON (A20)")
+        lib.at[i, "flags"].insert(0, f"REFERENCE ONLY (A20): {reason}")
     lib["flag"] = lib.pop("flags").apply("; ".join)
     lib = add_fit_columns(lib, verification)
 
@@ -251,7 +275,8 @@ if __name__ == "__main__":
     print(f"Wrote {PRICES_PATH.relative_to(ROOT)}: {(price_table['kind'] == 'part').sum()} priced parts, "
           f"{(price_table['kind'] == 'slot average').sum()} slot averages")
 
-    print(f"Wrote {LIBRARY_PATH.relative_to(ROOT)}: {len(lib)} parts, {lib['usable'].sum()} usable")
+    print(f"Wrote {LIBRARY_PATH.relative_to(ROOT)}: {len(lib)} parts, {lib['usable'].sum()} usable, "
+          f"{(lib['role'] == 'model').sum()} model parts (A20)")
     print(lib.groupby("slot", observed=True)["part"].count().to_string())
     for _, r in lib[lib["flag"] != ""].iterrows():
         print(f"  {r['part']:20s} {r['flag']}")

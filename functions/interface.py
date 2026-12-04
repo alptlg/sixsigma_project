@@ -150,7 +150,9 @@ def summary_text(sel):
                      + ". System rate, failures and costs count every part.")
     lines += [f"Note: {w}" for w in sel.warnings]
 
-    lines += ["", "BEST COMBINATIONS", "-" * 84, "Most reliable (lowest estimated failure rate)"]
+    lines += ["", "RECOMMENDED COMBINATION", "-" * 84]
+    lines += recommended_block(sel)
+    lines += ["", "OTHER VIEWS", "-" * 84, "Most reliable (lowest estimated failure rate; see the verdicts below)"]
     lines += combination_block(sel, p["most_reliable"])
     lines += ["", "Safest (lowest 95% maximum failure rate)"]
     lines += (["  Same as most reliable"] if p["safest"]["combination"] == p["most_reliable"]["combination"]
@@ -158,6 +160,8 @@ def summary_text(sel):
     lines += ["", "Cheapest that meets the target"]
     if p["cheapest"] is None:
         lines.append("  No combination meets the target. Closest: the safest combination above.")
+    elif p.get("recommended") and p["cheapest"]["combination"] == p["recommended"]["combination"]:
+        lines.append("  Same as recommended")
     elif p["cheapest"]["combination"] == p["most_reliable"]["combination"]:
         lines.append("  Same as most reliable")
     elif p["cheapest"]["combination"] == p["safest"]["combination"]:
@@ -167,23 +171,49 @@ def summary_text(sel):
     if (sel.candidates["fit_lower"] == 0).any():
         lines += ["", "* lower bound 0: with zero failures the test cannot rule out a failure rate of 0"]
 
-    lines += ["", "BEST PART IN EACH SLOT", "-" * 84, best_parts_table(sel).to_string(index=False)]
+    lines += ["", "RELIABILITY VERDICT IN EACH SLOT", "-" * 84, slot_verdict_table(sel).to_string(index=False)]
     return "\n".join(lines)
 
 
-# best_parts_table(): the rank-1 candidate of each slot
-def best_parts_table(sel):
-    t = sel.candidates
-    return key_table(sel).loc[t["rank_in_slot"].to_numpy() == 1].drop(columns=["Rank", "Unit price"])
+# recommended_block(): step 7 (A23, E34-E35): the recommended combination and how it compares with the
+# lowest estimate
+def recommended_block(sel):
+    p = sel.picks
+    rec, gap = p.get("recommended"), p.get("recommended_vs_most_reliable")
+    if rec is None:
+        return ["  No combination meets the target. Closest: the safest combination below."]
+    fleet = sel.settings["fleet_size"]
+    why = ("the cheapest combination that meets the target, and no other combination is significantly more "
+           "reliable" if gap["only_top_tier"] else
+           "the cheapest combination that meets the target (no combination of top-tier parts meets it)")
+    lines = [f"  Why: {why}."] + combination_block(sel, rec)
+    if rec["combination"] == p["most_reliable"]["combination"]:
+        lines.append("  It also has the lowest estimated failure rate.")
+    else:
+        sig = gap["most_reliable_significantly_better"]
+        lines.append(f"  Lowest-estimate combination: {num(gap['failures_difference'])} fewer failures per "
+                     f"{fleet:,} vehicles for {money(-gap['cost_difference'])} more; "
+                     + ("the tests show this difference is real." if sig else
+                        "the tests cannot show this difference is real (see the verdicts below)."))
+    return lines
 
 
-# key_table(): one row per candidate with the outputs needed to decide
+# slot_verdict_table(): one row per slot (E34): what the tests can say, and the part the recommended
+# combination uses
+def slot_verdict_table(sel):
+    rec = sel.picks.get("recommended") or {}
+    return pd.DataFrame([{"Slot": slot, "Verdict": text, "Recommended part": rec.get(slot, "-")}
+                         for slot, text in sel.settings["slot_verdicts"].items()])
+
+
+# key_table(): one row per candidate with the outputs needed to decide, by slot, tier (E34), then cost.
+# Tier 1 = no other candidate in the slot is significantly more reliable; one tier = tied.
 def key_table(sel):
     t = sel.candidates
     fleet = sel.settings["fleet_size"]
     multi = (t["qty_per_vehicle"] != 1).any()          # A10: quantities shown only when one isn't 1
     return pd.DataFrame([{
-        "Slot": r["slot"], "Rank": r["rank_in_slot"], "Part": r["name"],
+        "Slot": r["slot"], "Tier": r["reliability_tier"], "Part": r["name"],
         ("FIT per part (2.5th-97.5th %)" if multi else "FIT (2.5th-97.5th %)"):
             fit_range(r["fit_estimate"], r["fit_lower"], r["fit_upper"]),
         **({"Per vehicle": int(r["qty_per_vehicle"]),
@@ -197,7 +227,8 @@ def key_table(sel):
         f"Failures/{fleet:,}": f"{num(r['warranty_failures_estimate'])}",
         "Meets target": "yes" if r["meets_target_at_confidence"] else "NO",
         "Unit price": f"${r['unit_price_usd']:,.2f}",
-    } for _, r in t.iterrows()])
+        "Reliability verdict": r["reliability_verdict"],
+    } for _, r in t.sort_values(["slot", "reliability_tier", "total_cost_estimate"], kind="stable").iterrows()])
 
 
 # best_reliability_table(): R(mission), MTTF and B0.1 of the best combinations (shown with --details)

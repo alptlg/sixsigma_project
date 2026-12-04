@@ -151,3 +151,29 @@ Assumption and equation numbers (A#, E#) refer to ROADMAP.md.
 - Financial impacts: `reports/rough_draft/financial/key_numbers_financial.md`, tables fin_1–fin_6,
   figure F1 (`analysis/rough_draft/02_financial_impacts.py`).
 - Case-study assumptions (quantities, recall trigger, recall cost): ROADMAP A17–A19.
+
+## For the final report (not in the rough draft): electronics recall cost
+
+Decided 2026-11-17 to change in the final report, not the rough draft. The rough draft uses $440 per
+recalled vehicle (NADA), with $205 (Ford door latch, not an electronics recall) and $850 (Atlas Copco).
+
+- The charter's own references are electronics recalls/warranties but publish no cost per vehicle:
+  Mercedes-Benz recall 16V-899 (power-steering ECU, 70 vehicles), Toyota Safety Recall J0V (Prius V
+  hybrid software + inverter IPM repair), BMW SI B01 09 24 (HV battery temperature sensors, 10 yr /
+  120,000 mi; 2 FRU diagnosis allowance), and Toyota H0U (2016 Prius inverter assembly replacement,
+  6 vehicles, https://static.nhtsa.gov/odi/rcl/2017/RCMN-17V658-6685.pdf). The Federal Register $74.66/h
+  is engineering labour (fits the charter's evaluation-time goal, not a dealer repair).
+- Proposed assumption, built like a dealer claim (module swap: ECU, inverter control board, BMS board):
+
+  | Item | Low | Base | High | Source |
+  |---|---|---|---|---|
+  | Labour per vehicle (diagnose + replace module) | 0.5 h | 1.5 h | 3 h | team assumption (BMW allowance, module swaps above) |
+  | Dealer labour rate | $124/h | $146/h | $167/h | 2025 dealer effective labour rate benchmarks (Reynolds and Reynolds, via https://dev.to/anna_gss_291a733b377bc492/elr-benchmarks-for-automotive-dealerships-in-2026-5f9m); warranty labour reimbursed at retail rate in most states (https://virginia-auto-dealer.thenewslinkgroup.org/maximize-your-dealerships-warranty-service-reimbursements/) |
+  | Replacement module | $50 | $300 | $300 | automotive ECU at volume $50-300 (vendor estimate, https://vxlabs.ai/resources/vehicle-cybersecurity-recall-cost/) |
+  | Cost per recalled vehicle | ~$110 | ~$520 | ~$800 | |
+
+  The ~$520 base agrees with NADA's $440 and AlixPartners' ~$500 averages; cite those as a check.
+- Also consider a lower recall trigger (k = 5 instead of 10): the electronics recalls above covered only
+  6 and 70 vehicles, so recalls follow a found safety defect, not many field failures.
+- To implement: RECALL_COST in analysis/rough_draft/case_study.py and A19, rerun 02_financial_impacts.py,
+  update tests, ROADMAP and the report's Financial Impacts (all recall dollars scale by about 520/440).

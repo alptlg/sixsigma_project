@@ -112,4 +112,100 @@ def supplier_check(library=None, published=None):
         [out["ratio"].between(0.5, 2), out["ratio"] < 0.5],
         ["reproduced (within 2x)", "calculated lower than published"],
         "calculated higher than published")
+    # A20: the model's real data (TI) vs reference-only rows, which show the reporting mismatches
+    out["role"] = out["part"].map(lib.set_index("part")["role"])
+    out["note"] = out["family"].map(VERDICT_NOTES).fillna("")
     return out
+
+
+# Why a published value is not reproduced, where we could find out (ROADMAP Section 14, A20)
+VERDICT_NOTES = {
+    "Renesas RH850": ("Renesas's 0.0011 FIT is its process-level basic failure rate (reliability report p. 7); "
+                      "the report's own HTOL (231 devices, 150 C, 1,000 h, 0 failures, p. 3) supports about 15 FIT, "
+                      "which is what we calculate"),
+    "LTC6811-1": ("the published FIT implies about 348 devices x 1,000 h, not the table's 37,101; the row's MTBF "
+                  "(0.165 FIT) contradicts its 33.95 FIT"),
+    "ADuM141E": "the published FIT implies about 1,287 devices x 1,000 h, not the table's 58,148",
+    "ADuM4135": "the published FIT implies about 1,046 devices x 1,000 h, not the table's 31,664",
+}
+
+
+# --- C6 / C8: grading the simulator's claims against a known truth (hypothetical suppliers) -----------
+
+# pick_study(): n_runs independent draws of the hypothetical suppliers (3 per slot, functions/hypothetical.py),
+# each run through select() at the user's condition. The truth (fit_true_55c, moved to the condition by
+# true_fit_at()) is never shown to the simulator; it is used only here, to grade what the simulator says:
+#   target_correct      the part's target verdict (E18-E19) matches the truth
+#   false_pass          the simulator says a part meets the target but truly it does not
+#   covered             the true FIT is inside the part's 95% interval (E4)
+#   claims / claims_correct   "i is significantly more reliable than j" claims (E34) and how many are true
+#   estimate_pick_correct     slots where the lowest estimate is the truly best part (shown for contrast)
+#   gap_failures        true failures per 1,000 vehicles over the mission, recommended combination minus the
+#                       truly best combination (lowest true FIT per slot), A23
+#   has_recommendation  some combination is shown to meet the target with 95% confidence, so there is a
+#                       recommended combination
+#   recommended_truly_meets   the recommended combination truly meets the target (runs with one)
+#   truly_best_meets    the truly best combination meets the target (so a run without a recommendation is
+#                       the simulator being cautious, not a wrong claim)
+# test_scale multiplies every test's sample size (1 = realistic designs, A22).
+def pick_study(n_runs=100, seed=5300, condition=55, mission_hours=2920, test_scale=1, pop_size=3000):
+    from functions.candidates import DEFAULT_TARGET_R, select
+    from functions.hypothetical import hypothetical_suppliers, true_fit_at
+    from functions.verdicts import slot_verdicts
+
+    target_rate = -np.log(DEFAULT_TARGET_R) / mission_hours
+    rows = []
+    for k in range(n_runs):
+        cands, truth = hypothetical_suppliers(seed=seed + k, size=pop_size, test_scale=test_scale)
+        sel = select(cands.to_dict("records"), condition, mission_hours)
+        t = sel.candidates.set_index("name")
+        tr = truth.set_index("name")
+        lam_true = pd.Series(true_fit_at(tr["fit_true_55c"], condition), index=tr.index).reindex(t.index) / 1e9
+        fit_true = lam_true * 1e9
+        truly_meets = lam_true <= target_rate
+        claims = correct = est_ok = 0
+        for slot, g in t.groupby("slot", sort=False):
+            names = list(g.index)
+            _, _, better = slot_verdicts(names, g["failures"].to_numpy(), g["device_hours_use"].to_numpy())
+            lt = lam_true[names].to_numpy()
+            claims += int(better.sum())
+            correct += int(sum(lt[i] < lt[j] for i, j in zip(*np.nonzero(better))))
+            est_ok += int(g["fit_estimate"].idxmin() == fit_true[names].idxmin())
+        best_sys = lam_true.groupby(t["slot"]).min().sum()
+        rec = sel.picks["recommended"]
+        rec_sys = sum(lam_true[rec[s]] for s in t["slot"].unique()) if rec else np.nan
+        rows.append({
+            "run": k, "parts": len(t),
+            "target_correct": int((t["meets_target_at_confidence"] == truly_meets).sum()),
+            "false_pass": int((t["meets_target_at_confidence"] & ~truly_meets).sum()),
+            "covered": int(((t["fit_lower"] <= fit_true) & (fit_true <= t["fit_upper"])).sum()),
+            "claims": claims, "claims_correct": correct, "slots": t["slot"].nunique(),
+            "estimate_pick_correct": est_ok,
+            "gap_failures": 1000 * mission_hours * (rec_sys - best_sys),
+            "has_recommendation": rec is not None,
+            "recommended_truly_meets": bool(rec_sys <= target_rate) if rec else np.nan,
+            "truly_best_meets": bool(best_sys <= target_rate),
+        })
+    return pd.DataFrame(rows)
+
+
+# pick_study_summary(): the rates the report quotes, one row
+def pick_study_summary(runs):
+    parts, slots = runs["parts"].sum(), runs["slots"].sum()
+    claims = runs["claims"].sum()
+    return pd.Series({
+        "runs": len(runs),
+        "target verdict correct": runs["target_correct"].sum() / parts,
+        "false pass rate": runs["false_pass"].sum() / parts,
+        "95% interval covers the truth": runs["covered"].sum() / parts,
+        "claims per slot": claims / slots,
+        "claims correct": runs["claims_correct"].sum() / claims if claims else np.nan,
+        "lowest estimate is truly best (slots)": runs["estimate_pick_correct"].sum() / slots,
+        "runs with a recommendation": runs["has_recommendation"].mean(),
+        "recommended truly meets target (runs with one)": runs.loc[runs["has_recommendation"],
+                                                                   "recommended_truly_meets"].astype(float).mean(),
+        "no recommendation, though truly some combination meets": (~runs["has_recommendation"]
+                                                                    & runs["truly_best_meets"]).mean(),
+        "median extra failures per 1,000 vehicles vs truly best": runs["gap_failures"].median(),
+        "95th pct extra failures per 1,000 vehicles": runs["gap_failures"].quantile(0.95),
+    })

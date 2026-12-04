@@ -31,6 +31,7 @@ from functions.arrhenius import EA_MAX, EA_MIN, accel_factor, effective_af, max_
 from functions.evidence import lambda_ci, lambda_percentile, mttf_hours
 from functions.life_models import MODELS, mission_afr
 from functions.library import SLOTS, load_library
+from functions.verdicts import combination_better, slot_summary, slot_verdicts
 from functions.reliability import DEFAULT_WARRANTY_HOURS, b_life, reliability, unreliability
 
 DEFAULT_CONF_LEVEL = 0.60       # A11: the supplier convention when a report gives no confidence level
@@ -384,15 +385,28 @@ def select(candidates, condition, mission_hours=DEFAULT_MISSION_HOURS, target_r=
     table["rank_in_slot"] = (table.groupby("slot", observed=True)["fit_per_vehicle_estimate"]
                              .rank(method="min").astype(int))
     table = table.sort_values(["slot", "rank_in_slot", "fit_per_vehicle_upper"]).reset_index(drop=True)
+    # Step 7 (E34, C8): rank_in_slot orders by the estimate only (kept for the internal analyses); the
+    # decision uses the tier, which separates candidates only where their failures show a real difference
+    table["reliability_tier"], table["reliability_verdict"] = 0, ""
+    verdicts = {}
+    for slot, g in table.groupby("slot", observed=True, sort=False):
+        names = list(g["name"])
+        tier, text, better = slot_verdicts(names, g["failures"].to_numpy(),
+                                           (g["device_hours_use"] / g["qty_per_vehicle"]).to_numpy())
+        table.loc[g.index, "reliability_tier"] = tier
+        table.loc[g.index, "reliability_verdict"] = text
+        verdicts[slot] = (names, better, slot_summary(names, tier, better))
 
-    combos, picks = rank_combinations(table, lam, lam_draws, mission_hours, target_rate, t_w, fleet_size, top)
+    combos, picks = rank_combinations(table, lam, lam_draws, mission_hours, target_rate, t_w, fleet_size, top,
+                                      verdicts)
     settings = {"condition": condition, "max_temperature": t_max, "mission_hours": mission_hours,
                 "target_r": target_r, "confidence": CONFIDENCE, "warranty_hours": t_w, "fleet_size": fleet_size,
                 "replacement_cost": replacement_cost,
                 "cost_basis": "replacement at unit price" if replacement_cost is None else "user replacement cost",
                 "target_fit": target_rate * 1e9, "default_ea": ea0, "life_model": life_model, "shape": shape, "ea_range": ea_range, "ea_shared": ea_shared,
                 "n_draws": n_draws if ea_range else None, "seed": seed if ea_range else None,
-                "quantities": qty, "default_mission": mission_hours == DEFAULT_MISSION_HOURS}
+                "quantities": qty, "default_mission": mission_hours == DEFAULT_MISSION_HOURS,
+                "slot_verdicts": {slot: v[2] for slot, v in verdicts.items()}}
     return Selection(table, combos, list(dict.fromkeys(warnings)), settings, lam, lam_draws, picks)
 
 
@@ -417,23 +431,26 @@ def ea_columns(draws, target_rate, prefix="", qty=1):
 # Requirement (A13): the sum of the parts' one-sided 95% upper bounds (conservative) is at most the
 # target rate. With an Ea range, the system's rates are summed draw by draw (shared Ea moves every part
 # together). Ranked by estimated system FIT.
-def rank_combinations(table, lam, lam_draws, mission_hours, target_rate, t_w, fleet_size, top):
+def rank_combinations(table, lam, lam_draws, mission_hours, target_rate, t_w, fleet_size, top, verdicts=None):
     slots = [s for s in SLOTS if s in set(table["slot"])]
     choices = [list(table.loc[table["slot"] == s, "name"]) for s in slots]
     n_combos = int(np.prod([len(c) for c in choices]))
     if n_combos > MAX_COMBINATIONS:
-        # Too many to list: keep the top 3 candidates per slot by estimated FIT
-        choices = [list(table[table["slot"] == s].nsmallest(3, "fit_per_vehicle_estimate")["name"]) for s in slots]
+        # Too many to list: keep 3 candidates per slot, best tier first (E34), then the lowest total cost
+        choices = [list(table[table["slot"] == s].sort_values(["reliability_tier", "total_cost_estimate"])
+                        .head(3)["name"]) for s in slots]
     info = table.set_index("name")
     q = info["qty_per_vehicle"].to_dict()
+    # plain dicts: per-element DataFrame lookups made this loop the slowest part of select()
+    purchase_of, cpf, tier = (info[c].to_dict() for c in ("purchase_cost", "cost_per_failure", "reliability_tier"))
     rows = []
     for combo in product(*choices):
         row = {"combination": " + ".join(combo), **{s: n for s, n in zip(slots, combo)}}
-        purchase = float(sum(info.loc[n, "purchase_cost"] for n in combo))
+        purchase = float(sum(purchase_of[n] for n in combo))
         for case in CASES:
             ls, other = sum(q[n] * lam[n][case] for n in combo), FLIP[case]
             # Warranty exposure: each part's failures cost that part's cost per failure (E12, A14)
-            warranty = float(sum(fleet_size * q[n] * unreliability(lam[n][case], t_w) * info.loc[n, "cost_per_failure"]
+            warranty = float(sum(fleet_size * q[n] * unreliability(lam[n][case], t_w) * cpf[n]
                                  for n in combo))
             row.update({f"system_fit_{case}": ls * 1e9,
                         f"system_r_mission_{other}": float(reliability(ls, mission_hours)),
@@ -445,7 +462,8 @@ def rank_combinations(table, lam, lam_draws, mission_hours, target_rate, t_w, fl
         row.update({"purchase_cost": purchase, "system_fit_upper_one_sided": l95 * 1e9,
                     "system_r_lower_bound": float(reliability(l95, mission_hours)),
                     "meets_target_at_confidence": bool(l95 <= target_rate),
-                    "system_fit_at_max_temp": sum(q[n] * lam[n]["at_max_temp"] for n in combo) * 1e9})
+                    "system_fit_at_max_temp": sum(q[n] * lam[n]["at_max_temp"] for n in combo) * 1e9,
+                    "top_tier_parts": bool(all(tier[n] == 1 for n in combo))})
         if lam_draws:
             sys_draws = {k: sum(q[n] * lam_draws[n][k] for n in combo) for k in RATES}
             row.update(ea_columns(sys_draws, target_rate, "system_"))
@@ -454,7 +472,8 @@ def rank_combinations(table, lam, lam_draws, mission_hours, target_rate, t_w, fl
     best_total = rows[0]["total_cost_estimate"]
     out = [{"rank": k, **r, "extra_cost_vs_best": r["total_cost_estimate"] - best_total}
            for k, r in enumerate(rows if top is None else rows[:top], start=1)]
-    return pd.DataFrame(out), pick_combinations(out)
+    better = {s: v[:2] for s, v in (verdicts or {}).items()}
+    return pd.DataFrame(out), pick_combinations(out, slots, better)
 
 
 # pick_combinations(): the three best combinations shown to the user (team decision 2026-11-16):
@@ -462,11 +481,30 @@ def rank_combinations(table, lam, lam_draws, mission_hours, target_rate, t_w, fl
 #   safest:        the lowest one-sided 95% maximum system failure rate (rewards larger tests)
 #   cheapest:      the lowest estimated total cost AMONG combinations that meet the target; None if
 #                  none does (a cheap combination that fails the target is never suggested)
-def pick_combinations(rows):
+#   recommended:   step 7 (A23, E34-E35): the cheapest combination that meets the target and uses only
+#                  tier-1 parts, so no combination is significantly more reliable; if no such combination
+#                  meets the target, the cheapest that does. None if none meets the target.
+#   recommended_vs_most_reliable: how far the recommended combination is from the lowest estimate, and
+#                  whether that gap is significant (E35)
+def pick_combinations(rows, slots=None, better=None):
     meeting = [r for r in rows if r["meets_target_at_confidence"]]
-    return {"most_reliable": dict(rows[0]),
+    most = dict(rows[0])
+    top = [r for r in meeting if r.get("top_tier_parts", True)]
+    # ties in cost go to the combination with the most evidence (lowest 95% maximum)
+    rec = (min(top or meeting, key=lambda r: (r["total_cost_estimate"], r["system_fit_upper_one_sided"]))
+           if meeting else None)
+    gap = None
+    if rec is not None:
+        sig = (combination_better({s: most[s] for s in slots}, {s: rec[s] for s in slots}, better)
+               if slots and better else None)
+        gap = {"system_fit_difference": rec["system_fit_estimate"] - most["system_fit_estimate"],
+               "failures_difference": rec["warranty_failures_estimate"] - most["warranty_failures_estimate"],
+               "cost_difference": rec["total_cost_estimate"] - most["total_cost_estimate"],
+               "most_reliable_significantly_better": sig, "only_top_tier": bool(top)}
+    return {"most_reliable": most,
             "safest": dict(min(rows, key=lambda r: (r["system_fit_upper_one_sided"], r["system_fit_estimate"]))),
             "cheapest": dict(min(meeting, key=lambda r: r["total_cost_estimate"])) if meeting else None,
+            "recommended": dict(rec) if rec is not None else None, "recommended_vs_most_reliable": gap,
             "n_combinations": len(rows), "n_meeting_target": len(meeting)}
 
 

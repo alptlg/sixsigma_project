@@ -259,9 +259,9 @@ def test_script_from_file_summary_first():
                           "--candidates", str(EXAMPLE)],
                          capture_output=True, text=True, cwd=ROOT, timeout=120)
     assert out.returncode == 0, out.stderr
-    assert out.stdout.index("SUMMARY") < out.stdout.index("BEST COMBINATIONS") < out.stdout.index("ALL CANDIDATES")
-    for block in ("Most reliable (lowest estimated failure rate)", "Safest (lowest 95% maximum failure rate)",
-                  "Cheapest that meets the target", "BEST PART IN EACH SLOT"):
+    assert out.stdout.index("SUMMARY") < out.stdout.index("RECOMMENDED COMBINATION") < out.stdout.index("ALL CANDIDATES")
+    for block in ("Most reliable (lowest estimated failure rate", "Safest (lowest 95% maximum failure rate)",
+                  "Cheapest that meets the target", "RELIABILITY VERDICT IN EACH SLOT"):
         assert block in out.stdout
     assert "DETAILS" not in out.stdout                           # details only on request
     assert "R(1,000 h) =" not in out.stdout                      # R is in the details and CSVs, not the summary
@@ -318,7 +318,7 @@ def test_printed_tables_show_every_output():
     assert key.loc[0, "FIT (2.5th-97.5th %)"].split("(")[1].startswith("0*")        # zero lower bound marked
     assert list(best_reliability_table(sel)["Combination"]) == ["b"]                 # three picks, one combination
     text = summary_text(sel)
-    assert "Most reliable (lowest estimated failure rate)\n  b" in text and "lower bound 0" in text
+    assert "verdicts below)\n  b" in text and "lower bound 0" in text
 
 
 def test_ea_override_for_sensitivity():

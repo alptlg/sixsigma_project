@@ -25,12 +25,16 @@ REQUIRED = ("test_temp_c", "test_hours", "sample_size", "failures", "ea_ev")
 # load_library(): read the component library
 # path: [str/Path] csv file; defaults to data/components.csv
 # usable_only: [bool] drop parts that are missing a required test parameter
-def load_library(path=LIBRARY_PATH, usable_only=False):
+# model_only: [bool] keep only the model's real data, role "model" (the TI parts, A20); the other rows are
+#   "reference only": kept to show inconsistent reporting, not used as candidates in results
+def load_library(path=LIBRARY_PATH, usable_only=False, model_only=False):
     lib = pd.read_csv(path)
     lib["flag"] = lib["flag"].fillna("")
     if usable_only:
-        lib = lib[lib["usable"]].reset_index(drop=True)
-    return lib
+        lib = lib[lib["usable"]]
+    if model_only:
+        lib = lib[lib["role"] == "model"]
+    return lib.reset_index(drop=True)
 
 
 # get_part(): return one part's row as a Series

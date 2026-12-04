@@ -83,7 +83,7 @@ def test_rank_in_slot_is_by_fit_per_vehicle():
     assert b["rank_in_slot"] == 1 and a["rank_in_slot"] == 2
     assert sel.picks["most_reliable"]["combination"] == "B"
     t = key_table(sel)
-    assert list(t.columns[:6]) == ["Slot", "Rank", "Part", "FIT per part (2.5th-97.5th %)", "Per vehicle",
+    assert list(t.columns[:6]) == ["Slot", "Tier", "Part", "FIT per part (2.5th-97.5th %)", "Per vehicle",
                                    "FIT per vehicle"]
     # Degenerate: all quantities 1 -> ranked by FIT per part as before, columns unchanged
     one = select([raw("A", 1500), raw("B", 1000)], 55, 2920)

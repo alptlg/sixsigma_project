@@ -51,6 +51,34 @@ def test_calculated_af_matches_table(supplier):
 
 
 def test_non_reproducible_published_values_flagged(supplier):
-    # Published values that rest on more data than the table's test rows (Section 14)
+    # The 4 parts that don't reproduce are reference only (A20), each with the reason (Section 14)
     assert supplier.loc["Renesas RH850", "verdict"] == "calculated higher than published"
-    assert supplier.loc["LTC6811-1", "verdict"] == "calculated lower than published"
+    assert "basic failure rate" in supplier.loc["Renesas RH850", "note"]
+    for part in ("LTC6811-1", "ADuM141E", "ADuM4135"):
+        assert supplier.loc[part, "verdict"] == "calculated lower than published"
+        assert "implies" in supplier.loc[part, "note"]
+    assert (supplier.loc[["Renesas RH850", "LTC6811-1", "ADuM141E", "ADuM4135"], "role"] == "reference only").all()
+    assert (supplier.loc[supplier["supplier"] == "Texas Instruments", "role"] == "model").all()
+
+
+# --- C6 / C8: grading the simulator against the hypothetical suppliers' known truth --------------
+
+def test_pick_study_claims_are_right_and_no_false_pass():
+    from functions.validation import pick_study, pick_study_summary
+    s = pick_study_summary(pick_study(15, seed=11))
+    assert s["false pass rate"] == 0
+    assert s["95% interval covers the truth"] >= 0.9
+    assert np.isnan(s["claims correct"]) or s["claims correct"] >= 0.9
+
+
+def test_pick_study_big_tests_find_the_best():
+    # Degenerate (huge evidence): with 10,000x larger tests the lowest estimate is almost always truly best
+    from functions.validation import pick_study, pick_study_summary
+    s = pick_study_summary(pick_study(10, seed=12, test_scale=10_000))
+    assert s["lowest estimate is truly best (slots)"] >= 0.9
+    assert s["claims per slot"] > 1
+
+
+def test_pick_study_reproducible():
+    from functions.validation import pick_study
+    assert pick_study(3, seed=13).equals(pick_study(3, seed=13))

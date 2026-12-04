@@ -41,6 +41,15 @@ def test_model_library_has_no_published_fit(lib):
     assert not [c for c in lib.columns if "fit" in c or c.startswith("ref_") or c.endswith("_published")]
 
 
+def test_only_ti_parts_are_model_data(lib):
+    # A20: the TI rows are the model's real data; every other row is reference only, with its reason
+    assert set(lib.loc[lib["role"] == "model", "supplier"]) == {"Texas Instruments"}
+    ref = lib[lib["role"] == "reference only"]
+    assert len(ref) == 10 and ref["flag"].str.startswith("REFERENCE ONLY (A20)").all()
+    model = load_library(usable_only=True, model_only=True)
+    assert len(model) == 9 and set(model["slot"]) == set(SLOTS)   # every slot still has a real part
+
+
 def test_known_answer_ti_c2000_row(lib):
     # Test parameters typed in the raw table for TI F280049 (the CLAUDE.md known-answer part)
     row = get_part("F280049CPZQR", lib)

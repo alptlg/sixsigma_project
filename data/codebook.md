@@ -9,6 +9,9 @@ edited. A fourth, the input template, is hand-made from the library:
 | `data/prices.csv` | Sheet2 unit prices and slot averages | The simulator's purchase cost and default cost per warranty failure (A14) |
 | `data/reference/published_fit.csv` | Manufacturer-published FITs, the team's verification of them, and our FIT calculated at the same conditions | **Validation only** (ROADMAP 11b); never a model input |
 | `data/examples/candidates_example.csv` | Template for the simulator's `--candidates` file, filled with real library data | Shows users the input format |
+| `data/examples/hypothetical_suppliers.csv` | 3 hypothetical suppliers per slot (generated, A21–A22; prices from the slot's Sheet2 range, A24), candidates-file format | Simulator input for the multi-supplier comparison; **not real data** |
+| `data/examples/ti_and_hypothetical.csv` | One real TI part per slot plus the hypothetical suppliers | Demo input (4 per slot) |
+| `data/reference/hypothetical_truth.csv` | The hypothetical suppliers' true FIT and how they were generated | **Evaluation only**; never a model input |
 
 To rebuild the first three:
 
@@ -40,6 +43,7 @@ invented. Where the raw table is blank, the cell stays blank and the part is fla
 | `price_part` | text | | Price-sheet part number the price came from (may be a variant or family proxy) | Sheet2 `Product / part number` |
 | `source` | text | | Bibliography number in the raw table; report URL still `[TODO]` | `Bibliography` |
 | `usable` | bool | | True if every required test parameter (T_test, t, n, f, Ea) is present, so the simulator can use the part | Derived |
+| `role` | text | | `model` (TI rows, the model's real data) or `reference only` (other suppliers; the reason is first in `flag`), A20 | Derived |
 | `flag` | text | | Data-quality notes, separated by "; " | Derived |
 
 ### Current contents (19 parts, 17 usable)
@@ -148,3 +152,19 @@ for purchase cost and, by default, cost per warranty failure.
 
 30 priced parts (6 per slot, no current sensors) and 6 slot averages. The current-sensor average
 (17.35 USD over 6 products) is stated in Sheet2 without its individual rows.
+
+## `data/reference/hypothetical_truth.csv`: evaluation only, never a model input
+
+Written by `code/04_make_hypothetical_suppliers.py` (`functions/hypothetical.py`, ROADMAP Section 4b). One row
+per hypothetical supplier in `data/examples/hypothetical_suppliers.csv`.
+
+| Column | Type | Unit | Meaning |
+|---|---|---|---|
+| `slot`, `name` | text | | Slot and hypothetical part name (matches the input file) |
+| `fit_true_55c` | number | FIT | True failure rate at 55 °C that generated the test result (E32); `true_fit_at()` moves it to any condition |
+| `third` | number | | Third of the slot's population by true FIT: 1 better than TI, 2 similar, 3 worse |
+| `anchor_part`, `anchor_fit` | text, number | FIT | The TI part and its estimate at 55 °C the population is centred on |
+| `ratio_to_anchor` | number | | fit_true ÷ anchor_fit |
+| `design` | text | | Test design drawn (A22) |
+| `expected_failures` | number | count | λ_true · n · t · AF, the Poisson mean (E33) |
+| `failures` | number | count | Failures drawn, as in the input file |

@@ -258,6 +258,27 @@ stored separately in `data/reference/published_fit.csv` and `data/reference/fit_
 They are **never model inputs** (team decision 2026-10-30); they are used only to validate the
 simulator (11b, team decision 2026-10-31).
 
+### 4b. Hypothetical suppliers (C5 in `docs/model_changes.md`)
+
+Only the TI rows are model data (A20), so the choice among many suppliers is shown with **hypothetical
+suppliers** generated from the TI parts, each with a true FIT that we set (a known truth).
+`functions/hypothetical.py`; files written by `code/04_make_hypothetical_suppliers.py` (seed 5300):
+- `data/examples/hypothetical_suppliers.csv`: 3 per slot (HYP-MCU-A … HYP-CUR-C), simulator input;
+- `data/examples/ti_and_hypothetical.csv`: the same plus one real TI part per slot (4 per slot, 4,096
+  combinations), the demo file;
+- `data/reference/hypothetical_truth.csv`: their true FIT, for evaluation only, never an input.
+
+Per slot: (1) anchor = the TI part's estimate at 55 °C (E4); (2) a population of 10,000 suppliers with
+true FIT from E32 (A21); (3) each gets a realistic HTOL design (A22); (4) failures from E33; (5) one supplier
+drawn from each third of the population by true FIT (better, similar, worse than TI), letters shuffled.
+(6) a unit price from the slot's Sheet2 price range (A24). Every row is labelled "Hypothetical" and its `source`
+says it is not real data. The truth is stored at 55 °C (`fit_true_55c`); `true_fit_at()` moves it to any condition.
+
+**First result (seed 5300, 55 °C, 2,920 h):** every true FIT is inside its 95% interval, but the estimate
+picks the truly best hypothetical supplier in only 2 of 6 slots. Most tests see zero failures, and a
+zero-failure estimate (0.693/D) measures how much testing was done, not how good the part is. So the
+ranking must report whether the tests can tell suppliers apart (M2 likelihood ratio test, C6).
+
 **Out of scope:** mechanical parts, ICE vehicles, software failures, and failure mechanisms that
 aren't thermally activated.
 
@@ -289,11 +310,12 @@ Summary first, then a key table, then details (Section 2). Every number is an es
 |---|---|---|
 | Candidate | AF to the user's condition, FIT, MTTF, B0.1, R(mission) | E2–E7, E9 |
 | Candidate, requirement | 95% maximum FIT, 95% lower bound on R(mission), meets target (for the q parts per vehicle) | E17, E18, A10 |
-| Candidate, comparison | rank in slot (by FIT per vehicle, q × estimate) | E4, A10 |
+| Candidate, comparison | reliability tier and verdict ("not enough test data to rank", "significantly less reliable than …"); `rank_in_slot` (by the estimate) kept only for internal analyses | E34, E21 |
 | Candidate, money | unit price, warranty failures, warranty cost, purchase cost, total cost | E12, A14 |
 | System (each combination) | system FIT = Σ q λ, R(mission), B0.1 (estimate and bound scenarios), lower bound, meets target | E8, E9, E17 |
 | Notes | condition above 150 °C; condition above a part's test temperature (extrapolated, AF < 1); test smaller than one AEC-Q100 lot (77 × 1,000 h); report FIT/MTTF without a confidence level (60% assumed) | A11 |
 | System, money | warranty failures, warranty cost, total cost, total cost vs the most reliable system; lowest-cost system | E12, A14 |
+| Decision (shown first) | recommended combination and why; its gap to the lowest-estimate combination (failures, cost) and whether that gap is significant; one verdict per slot ("all tied: cost decides" or who is significantly better) | A23, E34–E35 |
 
 ## 6. Assumptions
 
@@ -301,7 +323,7 @@ Each assumption has an ID so code comments and the report can cite it.
 
 | ID | Assumption | Why it's reasonable / what it costs us | Status |
 |---|---|---|---|
-| A1 | **Constant failure rate (exponential life)** over the period of interest: the baseline. | Zero-failure HTOL data can't identify a Weibull or lognormal shape. FIT is by definition a constant rate, constant hazard is the convention for the useful-life region (Lesson 12), and SEMATECH (2000, p. 29) notes the exponential "works well if there are very few or zero failures". Infant mortality is removed by AEC-Q100 screening. The lognormal and Weibull are sensitivity rows (A16). | `[DECIDED]` (professor's feedback, 2026-11-14) |
+| A1 | **Constant failure rate (exponential life)** over the period of interest: the baseline. | Zero-failure HTOL data can't identify a Weibull or lognormal shape. FIT is by definition a constant rate, constant hazard is the convention for the useful-life region (Lesson 12), and SEMATECH (2000, p. 29) notes the exponential "works well if there are very few or zero failures". Infant mortality is removed by AEC-Q100 screening. The lognormal and Weibull are sensitivity rows (A16). Reconsidered 2026-12-03 (lognormal is common for semiconductor failure mechanisms): kept, because with zero failures the lognormal's answer is set by the assumed σ (TI C2000 at 55 °C, 2,920 h: exponential 4.7 FIT, lognormal σ 1.5 0.0045 FIT, σ 0.5 5 × 10⁻¹⁸ FIT), and the exponential is the conservative choice when the mission is shorter than the equivalent test time. The lognormal and Weibull become a visible model check (does the pick change?), and the hypothetical suppliers will test the exponential against lognormal truth. | `[DECIDED]` (professor's feedback, 2026-11-14; reconfirmed by the team, 2026-12-03) |
 | A2 | **Arrhenius acceleration; Ea = 0.7 eV by default, or a range 0.5–0.9 eV at the user's choice.** With the range, a Monte Carlo draws Ea ~ triangular(0.5, 0.7, 0.9) (5,000 draws, seed 5300), one draw shared by all parts unless the user picks a separate draw per part, and reports the 2.5th–97.5th percentile of the estimate over the draws, a full range (Ea plus the rate's 95% bounds), and whether the target still holds at the unfavourable end. | 0.7 eV is every supplier's assumption in our library. The 0.5–0.9 range spans common thermally activated mechanisms. Ea is not data, so its range is propagated by simulation rather than estimated. At 55 °C (125 °C tests) it changes λ̂ 12× across the range, at 85 °C 3.7×, at the test temperature not at all, so it is the largest uncertainty at normal vehicle temperatures. | `[DECIDED]` (2026-11-15). Sources: Blish & Durrant, *Semiconductor Device Reliability Failure Models*, International SEMATECH #00053955A-XFR (2000): electromigration 0.5–0.6 eV (Al, Al-Si) and 0.7–0.9 eV (Al-Cu), corrosion 0.7–0.8 eV, stress migration 0.55 eV; Vigrass, *Calculation of Semiconductor Failure Rates*, Intersil/Renesas application note: 0.7 eV assumed for an unknown mechanism. |
 | A3 | **T_op is the component junction temperature.** The user gives one temperature, or a band T_min–T_max the part runs across with its time spread evenly (team decision 2026-11-15, replacing typed-in profiles); the estimate at T_max is reported as a worst case. | The Arrhenius AF is defined at the junction. Rates are averaged over the band (E6), following Tencer et al. (2004), so hot hours count more. | `[DECIDED]` |
 | A4 | **Series system with independent failures.** | Every selected component is a single point of failure. Independence is standard without common-cause data. It's slightly optimistic if one thermal event hits several parts. | `[DECIDED]` |
@@ -320,6 +342,11 @@ Each assumption has an ID so code comments and the report can cite it.
 | A17 | **Case-study quantities per vehicle** (rough draft): one 400 V pack of 96 cells in series and one three-phase traction inverter. ECU MCU 1; BMS AFE 96 ÷ cells per chip (BQ79656 16 → 6, LTC6811-1 12 → 8); digital isolator 2; temperature sensor 2; gate driver 6 (one per switch; TI TIDA-010025, NXP RDGD31603PHSEVM); current sensor 3 (one per phase; TI TIDA-00366). Prices: each part's Sheet2 price entered as the user's (A15). | All six slots with realistic counts; the AFE counts show why quantity belongs to each candidate (A10). MCU, isolator and temperature-sensor counts are team assumptions. | `[ASSUMPTION]` (team, 2026-11-17) |
 | A18 | **Recall model:** a recall campaign is per part type, triggered once that part's field failures in one model year's fleet reach k. N = 100,000 vehicles; k = 10 (5 and 20 as sensitivity); fleets 10,000 and 500,000 as sensitivity. | A less reliable combination has more field failures, so a higher chance of a recall. No regulation sets a failure count for a recall, so k is an assumption shown at three values. | `[ASSUMPTION]` (team, 2026-11-17) |
 | A19 | **Cost per recalled vehicle:** $440 base (NADA average recall repair reimbursement, quoted by WardsAuto), $205 low (Ford door-latch recall: $267 M / 1.3 M vehicles), $850 high (Atlas Copco whitepaper, total recall cost per vehicle). | A hardware fault needs a dealer repair (parts + labour); no primary source gives one figure, so the base sits inside a sourced range. | `[ASSUMPTION]` (team, 2026-11-17) |
+| A20 | **Role of each library part:** only the TI rows (9 parts, all 6 slots) are the model's real data (`role = model`). The Renesas and ADI rows are `reference only`: kept, with the reason in their flag, to show why suppliers' reports can't be compared directly, but not used as candidates in results. The multi-supplier comparison uses hypothetical suppliers generated from the TI parts (planned). | The TI test data reproduces TI's published FITs (11b). The other rows lack parameters or state their FIT on a basis we can't recover (Section 14), so results built on them would rest on numbers we can't check. Replaces A17b (ADI parts as their published FIT, 2026-12-02, never committed). | `[DECIDED]` (team, 2026-12-03) |
+| A21 | **Hypothetical suppliers' true FIT** (E32): lognormal around the TI part's estimate at 55 °C, with ln-scale sd s = ln(10)/1.96 = 1.17, so 95% of suppliers are within 10× better or worse than TI. | Qualified automotive parts of one function differ by about an order of magnitude; the published FITs in our table span 0.1–34 within a slot (Section 14, not trusted as values, used only for the order of magnitude). Centring on TI makes TI a typical supplier. | `[ASSUMPTION]` (team, 2026-12-03) |
+| A22 | **Hypothetical suppliers' test designs:** AEC-Q100 qualification of 3 lots × 77 = 231 devices at 125 °C / 1,000 h (35%), 150 °C / 1,000 h (15%) or 150 °C / 408 h (10%); or pooled family data like TI's, 1,000–100,000 devices (log-uniform) at 125 °C / 1,000 h (40%). Ea 0.7 eV. | AEC-Q100 Table 2, test B1 (HTOL: Grade 1 125 °C 1,000 h or 150 °C 408 h; Grade 0 150 °C 1,000 h; 77 units × 3 lots). Pooled sizes span our TI rows (1,900–101,758). The weights are a team assumption. | `[ASSUMPTION]` (team, 2026-12-03) |
+| A23 | **Recommended combination** (step 7): among the combinations that meet the target with 95% confidence and use only tier-1 parts (E34), the lowest estimated total cost (purchase + warranty); ties in cost go to the lowest 95% maximum. If no tier-1 combination meets the target, the cheapest that does; none if none does. The lowest-estimate, safest and cheapest picks stay as other views. | Ranking by the estimate ranks zero-failure tests by test size (C5). Reliability should decide only where the tests show a real difference (E34–E35); otherwise cost decides. | `[DECIDED]` (team, 2026-12-03) |
+| A24 | **Hypothetical suppliers' prices:** uniform between the lowest and highest Sheet2 part price of the slot; current sensor (no Sheet2 part prices) 0.75–1.25 × its Sheet2 average. A separate random stream, so prices never change which suppliers are drawn. | Cost must be able to decide among tied suppliers (A23); the Sheet2 range is the only sourced price spread we have. | `[ASSUMPTION]` (team, 2026-12-03) |
 
 ## 7. Equations
 
@@ -453,6 +480,23 @@ P(at least one recall) = 1 − Π_s (1 − P_s) (independent part types, A4).
 **E31 · Expected recall cost** (A19): Σ_s P_s × N × C_recall. Cost of poor quality COPQ = warranty replacements
 (E12) + expected recall cost; total = purchase + COPQ. Every term at the estimate and at the 2.5th / 97.5th
 percentile failure rates.
+
+**E32 · Hypothetical supplier population** (A21). Per slot, ln FIT_true ~ Normal(ln FIT_TI, s), s = ln(10)/1.96,
+where FIT_TI is the slot's TI estimate at 55 °C (E4).
+
+**E33 · Hypothetical test result** (A1, A22). r ~ Poisson(λ_true · n · t · AF(T_test → 55 °C)), λ_true = FIT_true × 10⁻⁹;
+the simulator then sees only (T_test, t, n, r), never λ_true. The truth is stored at 55 °C (`fit_true_55c`) and
+moved to any condition with the simulator's own AF: λ_true(cond) = λ_true(55 °C) · AF(55 °C → T_ref) / AF_eff(cond → T_ref).
+
+**E34 · Slot tiers (step 7).** For candidates i, j of one slot, the exact two-rate test (E21) on per-vehicle rates
+(failures f, device-hours D/q at the user's condition): i is significantly more reliable than j if the one-sided
+p < 0.05. Tier 1 = candidates no other candidate is significantly more reliable than; remove them and repeat.
+One tier = tied: the tests cannot separate them. Zero failures everywhere gives one tier.
+
+**E35 · Combination comparison (step 7).** Combination a is significantly more reliable than b only if in every slot
+where they differ a's part is not significantly less reliable, and in at least one it is significantly more
+reliable. A combination of tier-1 parts is never beaten, so the recommended combination (A23) is never
+significantly less reliable than any other.
 
 ## 8. Calculation engine
 
@@ -713,6 +757,33 @@ everywhere. **Why the zero-failure lower bound must be 0:** reading the zero-fai
 suppliers), because a very reliable part with zero failures can have a true rate below any positive
 bound.
 
+### 11f. Grading the simulator's claims against a known truth (C6, C8) ✅
+
+`pick_study()` in `functions/validation.py`: 200 independent draws of the hypothetical suppliers (3 per slot,
+Section 4b, seeds 5300–5499), each run through `select()` at 55 °C, 2,920 h. The truth is never shown to the
+simulator; it grades what the simulator says. Repeated with every test's sample size × 10 … × 10,000 to show
+what more evidence does.
+
+| Test size | Target verdict correct | False pass | 95% interval covers truth | Claims per slot | Claims correct | Lowest estimate truly best | Runs with a recommendation | Recommended truly meets | Median (95th pct) extra failures per 1,000 vehicles vs truly best |
+|---|---|---|---|---|---|---|---|---|---|
+| ×1 (realistic) | 99.8% | 0% | 99.4% | 0.09 | 99.1% | 38.6% | 91.5% | 100% | 0.015 (0.070) |
+| ×10 | 100% | 0% | 98.5% | 0.39 | 99.6% | 49.3% | 100% | 100% | 0.008 (0.035) |
+| ×100 | 100% | 0% | 97.5% | 1.06 | 99.9% | 67.7% | 100% | 100% | 0.002 (0.010) |
+| ×1,000 | 100% | 0% | 96.4% | 2.11 | 100% | 92.5% | 100% | 100% | 0.0003 (0.001) |
+| ×10,000 | 100% | 0% | 95.6% | 2.86 | 100% | 99.0% | 100% | 100% | 0.0000 (0.0001) |
+
+**Reading it:**
+- **The claims are right.** No part that truly fails the target was ever passed; 99%+ of "significantly more
+  reliable" claims are true; the 95% interval covers the truth at least 95.6% of the time. Every recommended
+  combination truly meets the target.
+- **The lowest estimate is not the truly best part** at realistic test sizes (39%; a random guess among 3 is
+  33%), because zero-failure tests rank by test size. With 10,000× more testing it is 99%: the method finds the
+  best part once the tests contain the information.
+- **The recommendation is close to the truly best combination at the vehicle level:** a median of 0.015 extra
+  failures per 1,000 vehicles over 2,920 h (95th percentile 0.07).
+- In 8.5% of realistic runs no combination of the 3 hypothetical suppliers per slot was shown to meet the
+  target, though one truly did: the simulator was cautious (too little test data), never wrong.
+
 ## 12. Code architecture
 
 ```
@@ -785,6 +856,7 @@ Each milestone ended with its tests passing and this file updated.
 - The simulator uses only the parts' **raw test data**, which keeps the common basis.
 - Published FITs are stored in `data/reference/` and are never model inputs; they are used only
   to validate the simulator (11b).
+- Only the TI rows are model data (A20); the other suppliers' rows are reference only.
 - A part missing any of T_test, t, n, f or Ea is `usable = False` and is excluded from simulation.
   We never fill the gap with a guess.
 - The raw table's "Mission time = 120,000 hours" column isn't used.
@@ -793,6 +865,18 @@ Each milestone ended with its tests passing and this file updated.
 - **Renesas ISL78714:** failures blank. Its published 3.72 FIT is verified and comes from seven HTOL
   test groups, so we need each group's temperature, duration, sample size and failures.
 - **ADI MAX31730:** sample size blank.
+
+**Validation mismatches explained (2026-12-02):**
+- **Renesas RH850:** our test data matches the Renesas AEC-Q100 report (HTOL 150 °C, 1,000 h, 3 × 77 = 231
+  devices, 0 failures, p. 3). The published 0.0011 FIT is Renesas's process-level "basic failure rate λb"
+  (60%, 55 °C, Ea 0.7 eV, p. 7), not derived from that test, which supports about 15 FIT. Kept on test data.
+- **ADI LTC6811-1, ADuM141E, ADuM4135:** back-calculating each published FIT (60%, 55 °C, Ea 0.7 eV) gives
+  348 / 1,287 / 1,046 devices × 1,000 h, but the table lists 37,101 / 58,148 / 31,664 devices (30–107×). No
+  Ea or confidence level explains it, and the LTC6811-1 row's own MTBF (6.07 × 10⁹ h = 0.165 FIT) contradicts
+  its 33.95 FIT.
+- **Decision (A20, 2026-12-03):** these 4 parts, plus ISL78714 and MAX31730 (blank values), are reference
+  only. They are the evidence that suppliers report on different bases, which is the problem the
+  simulator solves; they are not used as candidates in results.
 
 **Other cleaning fixes:**
 - "ASUM4135" corrected to ADuM4135.
@@ -874,3 +958,7 @@ The full table is in `data/codebook.md`. The headlines:
 | 2026-11-17 | Simulator polish: (1) quantity per slot (A10 now `[DECIDED]`): `select(..., quantities=)`, a prompt per slot, `--qty`, or a `qty_per_vehicle` column; λ_sys = Σ qλ, failures and costs × q, the per-part target check uses q. (2) Input notes: condition above a part's test temperature, test smaller than one AEC-Q100 lot (77 × 1,000 h), report value without a confidence level (60% assumed). (3) Mission hours default to 2,920 h (A7) with its sources in the prompt and summary; `--hours` optional. New `tests/test_quantity_warnings.py`; 156 tests pass. |
 | 2026-11-17 | Quantity per candidate (team decision): each candidate keeps its own `qty_per_vehicle` (it may differ within a slot), so the "different quantities in one slot" error is removed; ask-me mode asks it per candidate; `--qty` fills blank rows. Ranking fix: candidates of a slot are ranked by FIT per vehicle (q × FIT), shown next to FIT per part, so the best-part table agrees with the combinations; with all quantities 1 the output is unchanged. 157 tests pass. |
 | 2026-11-17 | Rough draft analysis (report 2), new folders only; the Preliminary Results and Financial Impacts files and scripts are restored to their committed (v3) state and left unchanged (`tests/test_analysis.py` skipped for them). New `analysis/rough_draft/` (case_study.py, 01_results.py, 02_financial_impacts.py) → `reports/rough_draft/` (Sections 9d, 10b); A17 case-study quantities, A18 recall model, A19 recall cost; E30 chance of a recall, E31 expected recall cost (`functions/finance.py`: recall_probability(), recall_risk(); combination_costs() now uses quantities); figures in `analysis/plots.py` (rd_*). New tests `tests/test_recall.py`, `tests/test_rough_draft.py`; 165 pass, 1 skipped. |
+| 2026-12-02 | Validation check (rough-draft feedback A2), findings only: RH850's test data matches the Renesas report and its 0.0011 FIT is a process-level basic failure rate; the ADI parts' table sample sizes are 30–107× the basis their published FITs imply, and the LTC6811-1 FIT and MTBF contradict each other (Section 14; reasons in `supplier_check()`'s new `note` column). A17b (ADI parts as their published FIT) was tried and dropped before commit. |
+| 2026-12-03 | Team decisions after the rough-draft feedback (`docs/model_changes.md` keeps the full before / after / why list). (1) A20: only the TI rows are model data; the library gains a `role` column (`model` / `reference only`, reason first in `flag`), `load_library(model_only=True)`, and `supplier_check()` reports the role. Model numbers are unchanged (the case study and report outputs are not rerun). (2) A1 reconfirmed: the exponential stays the decision model; the lognormal and Weibull become a visible model check (planned). (3) Planned: hypothetical suppliers, 3 per slot, drawn from a generated population built on the TI parts. 166 pass, 1 skipped. |
+| 2026-12-03 | Hypothetical suppliers built (C5): new `functions/hypothetical.py`, `code/04_make_hypothetical_suppliers.py`, Section 4b, A21–A22, E32–E33; files `data/examples/hypothetical_suppliers.csv`, `data/examples/ti_and_hypothetical.csv`, `data/reference/hypothetical_truth.csv`. New `tests/test_hypothetical.py` (TI anchor known answer, population median/spread/95%-within-10×, Poisson mean, design shares, spread 0 and zero-anchor degenerate cases, one pick per third, fixed seed, truth not in the input, runs in `select()`). First result: all 18 true FITs inside their 95% intervals; the estimate picks the truly best in 2 of 6 slots (zero-failure tests). 173 pass, 1 skipped. |
+| 2026-12-03 | Step 7 built (C8): new `functions/verdicts.py` (E34 slot tiers from the exact two-rate test, E35 combination comparison); `select()` adds `reliability_tier`, `reliability_verdict`, `top_tier_parts`, the `recommended` pick (A23) and `recommended_vs_most_reliable`; the summary leads with the recommended combination and a verdict per slot; the candidate table shows tiers, not ranks. Combination loop sped up (dict lookups, ~4× faster). Hypothetical suppliers: prices (A24), truth renamed `fit_true_55c` with `true_fit_at()`, `test_scale`. New `pick_study()` / `pick_study_summary()` and Section 11f: 0% false passes, 99%+ of claims correct at every test size; lowest estimate truly best 39% → 99% as tests grow 10,000×; recommended vs truly best combination median 0.015 failures per 1,000 vehicles. New `tests/test_verdicts.py`; 185 pass, 1 skipped. Rough-draft outputs unchanged. |

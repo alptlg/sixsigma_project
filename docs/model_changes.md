@@ -1,0 +1,274 @@
+# Model changes after the rough draft
+
+This file lists every change to the TASER-EV model since the rough draft: what it was, what we changed
+and why. It is for the team and for writing the final report. Each change also has a line in the ROADMAP
+changelog. Assumption and equation numbers (A#, E#) refer to `ROADMAP.md`. Feedback numbers (A1, B7…)
+refer to `docs/feedback_rough_draft.md`. Course-material items (M1…) refer to
+`docs/model_todo_new_material.md`.
+
+**The "previous model"** is the one in the rough draft report: method v4 (2026-11-14), commit `f151716`.
+
+**Status:** **Done** (in the code, tested) · **Decided** (agreed, not built yet) · **Planned** (to discuss
+or build) · **Dropped** (tried and not kept).
+
+## Summary
+
+| # | Change | Status | Final report section |
+|---|---|---|---|
+| C1 | Only TI test data is model data; other suppliers are reference only | Done 2026-12-03 | Data, Limitations |
+| C2 | Why RH850 and the ADI parts don't reproduce their published FITs | Done 2026-12-03 | Validation, Limitations |
+| C3 | ADI parts entered as their published FIT (A17b) | Dropped 2026-12-03 | none |
+| C4 | Exponential kept; lognormal and Weibull become a visible model check | Decided 2026-12-03 | Methods, Results |
+| C5 | Hypothetical suppliers: 3 per slot, drawn from a generated population | Done 2026-12-03 | Data, Results |
+| C6 | Grade the simulator against a known truth (done); against a lognormal truth (planned) | Part done 2026-12-03 | Validation |
+| C7 | Remaining model items from the feedback and the new course material | Planned | several |
+| C8 | Step 7: "better or tied?" verdict at the vehicle level; cost decides among ties | Done 2026-12-03 | Methods, Results, Validation |
+
+What did **not** change: Arrhenius AF (E2), device-hours D = n·t·AF (E3), the failure-rate estimate and
+its chi-square bounds (E4), the series system λsys = Σ qλ, the requirement (95% lower bound on
+R(mission) ≥ target), and the baseline setting (55 °C, 2,920 h, Ea 0.7 eV, exponential, the estimate).
+
+---
+
+## C1. Only TI test data is model data (A20) — Done
+
+- **Before:** all 17 usable parts in the library were candidates: TI, Renesas and ADI. The rough draft
+  case study compared 16 combinations built from them, and all 16 met the target.
+- **After:**
+  - The library has a new `role` column. The 9 TI parts (all 6 slots) are `model`. The 10 Renesas and
+    ADI parts are `reference only`, and the reason is the first note in their `flag`.
+  - `load_library(model_only=True)` returns only the model parts.
+  - The reference rows stay in the library, unchanged. They are not used as candidates in results.
+  - The case-study and report numbers are not rerun yet. They change once the hypothetical suppliers
+    (C5) replace the non-TI candidates.
+- **Why:**
+  - The TI test data reproduces TI's published FITs within 2× (Section 11b), so we can check it.
+  - The Renesas and ADI rows either miss values or state their FIT on a basis we can't recover (C2).
+    Results built on them would rest on numbers nobody can check.
+  - These rows are still useful: they show the problem our simulator solves, which is that suppliers
+    report reliability in different, non-comparable ways (feedback A12, B5).
+- **Where:**
+  - `code/01_clean_data.py` (MODEL_SUPPLIER, REFERENCE_REASON);
+  - `functions/library.py`;
+  - `functions/validation.py` (a `role` column in `supplier_check()`);
+  - `data/codebook.md`;
+  - tests in `tests/test_library.py` and `tests/test_validation.py`.
+
+## C2. Why 4 parts don't reproduce their published FIT — Done
+
+The instructor asked "Where's the n? Should reproduce fine?" about the validation table (feedback A2).
+
+- **Before:** the validation table said 4 parts "do not reproduce", with no reason.
+- **After:** each mismatch has a measured reason, shown in `supplier_check()`'s `note` column:
+
+  | Part | Published FIT | From the table's test data | Reason |
+  |---|---|---|---|
+  | Renesas RH850 | 0.0011 | 15.3 | Our test data matches the Renesas report (231 devices, 150 °C, 1,000 h, 0 failures, p. 3). The 0.0011 FIT is Renesas's process-level "basic failure rate" (p. 7), not a result of that test. |
+  | ADI LTC6811-1 | 33.95 | 0.32 | The published FIT implies about 348 devices × 1,000 h; the table lists 37,101 (107×). The row's MTBF (0.165 FIT) contradicts its own FIT. |
+  | ADI ADuM141E | 20.23 | 0.45 | Implies about 1,287 devices; the table lists 58,148 (45×). |
+  | ADI ADuM4135 | 11.28 | 0.37 | Implies about 1,046 devices; the table lists 31,664 (30×). |
+
+  No activation energy or confidence level explains the ADI gaps. All three ADI FITs were
+  back-calculated at 60%, 55 °C and Ea 0.7 eV.
+- **Why:** a validation table must say why a value fails. These four are evidence of inconsistent
+  reporting, not of an error in our method: all TI parts reproduce.
+- **For the report:** add n, t and f to the validation table. Put this explanation in Limitations, in one
+  or two sentences.
+
+## C3. ADI parts entered as their published FIT (A17b) — Dropped
+
+- **What we tried (2026-12-02):** entering the 3 ADI parts through their published FIT (the
+  report-summary input, E15) instead of the table's test data.
+  - Effect at 55 °C: LTC6811-1 went from 1.9 to 205 FIT per vehicle.
+  - Only 6 of 16 combinations met the target.
+  - All-TI became the most reliable, safest and cheapest combination.
+- **Why dropped:**
+  - It mixed two bases in one comparison: test data for TI, a manufacturer's summary number for ADI.
+  - It rested on FITs we could not verify (ADuM141E's source not found; ADuM4135's 11.28 not found).
+  - C1 solves the same problem more cleanly. Never committed.
+
+## C4. Life model: exponential kept, lognormal and Weibull as a visible check — Decided
+
+The course material says the lognormal is common for semiconductor failure mechanisms, so we
+reconsidered it.
+
+- **Before:**
+  - The exponential (constant failure rate) is the model (A1).
+  - The lognormal and Weibull exist only as rows of the sensitivity table (A16, E24–E26), internal to
+    the team.
+- **After (decided):**
+  - The exponential stays the model that picks suppliers.
+  - The lognormal (σ 0.5 and 1.5) and the Weibull (β 2.4 and 0.8) become a **visible model check**: the
+    same inputs under each model, and whether the pick changes.
+  - Present this check in the course form n·H(T) = A, with the shape assumed and stated.
+- **Why:**
+  - **The lognormal needs two numbers** (median life T50 and spread σ). A zero-failure test carries
+    information for one, so σ must be assumed, and then σ sets the answer. TI C2000 at 55 °C over
+    2,920 h, same test data:
+
+    | Model | FIT |
+    |---|---|
+    | Exponential | 4.7 |
+    | Lognormal σ 1.5 (defects) | 0.0045 |
+    | Lognormal σ 0.5 (wear-out) | 5 × 10⁻¹⁸ |
+    | Weibull β 0.8 (early failures) | 9.1 |
+
+  - **The mission is shorter than the test.** One device at 125 °C for 1,000 h equals about
+    77,700 h at 55 °C, against a 2,920 h mission. The lognormal says wear-out has barely started by
+    then. The exponential spreads the risk evenly, so it is the conservative choice.
+  - **The lognormal describes one wear-out mechanism.** Field failures in warranty are mostly random
+    defects, which is why FIT is reported as a constant rate (JEDEC JESD85).
+  - **The lognormal can change the pick for the wrong reason.** It favours long tests on few devices
+    over many devices tested briefly. That is why RH850 moved ahead under it: its test design, not
+    better parts.
+  - We can't test which model fits: with zero failures no goodness-of-fit test is possible (feedback
+    D7 asks us to cite a test; C6 gives evidence instead).
+- **Where:** A1 in the ROADMAP (reconfirmed 2026-12-03). The check is not built yet.
+
+## C5. Hypothetical suppliers, 3 per slot — Done
+
+- **Before:** the comparison between suppliers used the real Renesas and ADI rows.
+- **After (built 2026-12-03; ROADMAP Section 4b, A21–A22, E32–E33):**
+  - **The population.** For each slot, generate a large population of synthetic suppliers that look
+    like real automotive parts:
+    - true failure rates spread around the TI part's rate;
+    - test designs drawn from real qualification patterns: one AEC-Q100 lot set (3 × 77 = 231
+      devices) up to pooled datasets like TI's; 125 or 150 °C; 1,000 h.
+  - **The suppliers.** Draw 3 per slot from that population (better, similar and worse than TI), so
+    the simulator chooses from many candidates (with one TI part per slot, 4 candidates per slot give 4⁶ = 4,096 combinations).
+  - **Their test results.** Each supplier's failures are simulated from its true rate, with a fixed
+    seed.
+  - **Labels.** Every supplier is labelled "Hypothetical", never presented as a real manufacturer.
+  - **Files.** Saved as CSV files in the simulator's input template.
+- **Why:**
+  - The non-TI data can't be trusted (C1), but the report and the dashboard must show the simulator
+    choosing among many suppliers.
+  - Generated suppliers have a **known truth**, so we can check whether the simulator picks the truly
+    best one.
+- **The numbers used:**
+  - The population's centre is the TI part's estimate at 55 °C.
+  - Its spread puts 95% of suppliers within 10× of TI (A21).
+  - Test designs (A22): AEC-Q100 qualification, 231 devices (60%: 125 °C / 1,000 h, 150 °C / 1,000 h or
+    150 °C / 408 h), or pooled family data, 1,000–100,000 devices (40%).
+  - 10,000 suppliers per slot, seed 5300.
+- **First result (55 °C, 2,920 h):**
+  - All 18 true FITs fall inside their 95% intervals.
+  - The simulator's estimate picks the truly best hypothetical supplier in only **2 of 6** slots.
+  - Why: most tests see zero failures, and a zero-failure estimate (0.693/D) measures how much testing was
+    done, not how good the part is. A great part tested on 231 devices looks worse than an average part
+    tested on 60,000.
+  - This is a real finding for the report. The simulator must say when tests cannot tell suppliers apart
+    (M2 likelihood ratio test), and C6 will measure the correct-pick rate over many draws.
+- **Where:**
+  - `functions/hypothetical.py`;
+  - `code/04_make_hypothetical_suppliers.py`, which writes `data/examples/hypothetical_suppliers.csv`,
+    `data/examples/ti_and_hypothetical.csv` and `data/reference/hypothetical_truth.csv`;
+  - tests in `tests/test_hypothetical.py`.
+
+## C6. Grading against a known truth — part done
+
+Done: `pick_study()` grades every claim against the hypothetical suppliers' truth (C8 result, ROADMAP 11f).
+Still planned: the same study with lognormal-lifetime suppliers, to test the exponential method against a
+wear-out truth.
+
+- **Plan:** give some hypothetical suppliers lognormal lifetimes (σ from SEMATECH) plus random defects,
+  run our exponential simulator on their test results, and measure:
+  - how often it picks the truly best supplier;
+  - how often it passes a supplier that truly fails the target;
+  - how often its 95% interval covers the true value.
+- **Why:** it turns "why not the lognormal?" into evidence, and extends the coverage study we already
+  have (Section 11e).
+
+## C8. Step 7: "better or tied?" at the vehicle level — Done
+
+- **Before:** the simulator's picks include "most reliable", the lowest estimated failure rate. It labels a
+  part or combination best even when the tests cannot tell the candidates apart.
+- **The finding behind it (C5):**
+  - With zero failures, a test's whole result is one number, the device-hours D. Every measure we could rank
+    by (the estimate 0.693/D, the mean 1/D, the 95% maximum 2.996/D) ranks suppliers by how much they
+    tested, not by how good they are.
+  - In the first draw the estimate picked the truly best hypothetical supplier in 2 of 6 slots. Over
+    1,800 draws it picked the truly best 43% of the time at realistic test sizes (33% would be a random
+    guess), rising to 99% with 10,000× larger tests. When a difference was significant, the pick was
+    right 91–100% of the time.
+  - At the vehicle level the wrong picks did not matter. The truly best combination had a true system FIT
+    of 1.82; the simulator's pick had 2.88. That is 0.003 more failures per 1,000 vehicles over 2,920 h,
+    both 100× below the target.
+- **After (built 2026-12-03; ROADMAP A23–A24, E34–E35, Section 11f):**
+  1. **Good enough?** Each part and combination is judged on its 95% maximum against the target, as now.
+  2. **Does the choice matter for the vehicle?** Compare combinations on system FIT, failures per 1,000
+     vehicles and total cost, at the estimate and at the bounds. Test whether the difference is real
+     (the exact two-rate test, E21, and the likelihood ratio test, M2). If it is not significant or not
+     material, the combinations are **tied**.
+  3. **Best** = the cheapest combination that meets the target, unless one is significantly more
+     reliable at the vehicle level. The output says "significantly better" or "tied", and how much more
+     testing would separate tied suppliers (E27–E29).
+  4. **No rank from the estimate alone.** Today the per-slot table ranks candidates by their estimate, so a
+     truly excellent part with a small test is listed last (hypothetical isolator C: true 0.013 FIT,
+     estimate 11.6, ranked worst). Tied candidates share one rank. A candidate whose test is too small to
+     separate it is labelled "not enough test data to rank", never "worst". A part is called worse only when
+     its failures show it significantly.
+- **How we grade the simulator (C6):**
+  - Every claim is checked against the known truth:
+    - the target verdict is correct;
+    - the truth is inside the 95% interval;
+    - a "significantly better" claim is true.
+  - The vehicle-level gap between the simulator's pick and the truly best combination is reported.
+  - The **truly best combination** is the one made of the part with the lowest true FIT per vehicle in
+    each slot, which we know only for generated suppliers.
+  - On the first draw: 18 of 18 target verdicts correct, 18 of 18 truths inside the interval, and all
+    6 slots correctly called "tied".
+- **Result over 200 draws (ROADMAP Section 11f):**
+
+  | Test size | Target verdict correct | False pass | 95% interval covers truth | Claims per slot | Claims correct | Lowest estimate truly best | Runs with a recommendation | Recommended truly meets | Median (95th pct) extra failures per 1,000 vehicles vs truly best |
+  |---|---|---|---|---|---|---|---|---|---|
+  | ×1 (realistic) | 99.8% | 0% | 99.4% | 0.09 | 99.1% | 38.6% | 91.5% | 100% | 0.015 (0.070) |
+  | ×10 | 100% | 0% | 98.5% | 0.39 | 99.6% | 49.3% | 100% | 100% | 0.008 (0.035) |
+  | ×100 | 100% | 0% | 97.5% | 1.06 | 99.9% | 67.7% | 100% | 100% | 0.002 (0.010) |
+  | ×1,000 | 100% | 0% | 96.4% | 2.11 | 100% | 92.5% | 100% | 100% | 0.0003 (0.001) |
+  | ×10,000 | 100% | 0% | 95.6% | 2.86 | 100% | 99.0% | 100% | 100% | 0.0000 (0.0001) |
+
+  - 0% false passes and 99%+ correct claims at every test size; every recommended combination truly meets
+    the target.
+  - The lowest estimate is the truly best part 39% of the time at realistic sizes and 99% at 10,000×.
+  - The recommendation is a median 0.015 failures per 1,000 vehicles from the truly best combination.
+- **What the user sees:**
+  - the summary starts with the recommended combination and why;
+  - its gap to the lowest-estimate combination, and whether that gap is real;
+  - one verdict per slot, e.g. "all 4 tied: the tests cannot separate them, so cost decides";
+  - the candidate table shows tiers and verdicts, not ranks.
+- **Where:**
+  - `functions/verdicts.py`;
+  - `select()` and `pick_combinations()` in `functions/candidates.py`;
+  - `functions/interface.py`;
+  - `pick_study()` in `functions/validation.py`;
+  - tests in `tests/test_verdicts.py`, `tests/test_hypothetical.py` and `tests/test_validation.py`.
+- **Built together with:**
+  - truth stored as `fit_true_55c`, converted to the user's temperature;
+  - realistic prices for the hypothetical suppliers (around the slot's Sheet2 prices), so cost can
+    decide;
+  - a demo scenario with one clearly worse supplier, labelled as a demo, to show a "significantly
+    better" verdict;
+  - the pick-rate study as a tested function.
+
+## C7. Remaining model items — Planned
+
+One at a time, after C5. Each answers a feedback item.
+
+| Item | Before (rough draft) | After (plan) | Why (feedback) |
+|---|---|---|---|
+| Zero-failure formula (A1, M1) | 0.693/D and 2.996/D | Written as λ = −ln(α)/(n·T·AF) | Instructor wrote this formula |
+| Monte Carlo details (A3, M8) | "Monte Carlo over Ea" | State triangular(0.5, 0.7, 0.9) eV, 5,000 draws, seed 5300, and the standard error | "What params? How many samples?" |
+| What matters most (A4, M3) | "Temperature has the largest effect" | Rank inputs by marginal effect on system FIT (tornado chart) | "How did you determine that?" |
+| Sensitivity figure (A5) | One combination's dots | Add the range of the other combinations behind each dot | Dots misread as combinations |
+| Combinations heatmap (A6) | Table of 16 combinations | Heatmap of system FIT / meets target | "Could be a cool heatmap" |
+| Parts figure (A7) | Unsorted | Sorted by FIT, with the takeaway in the title | "Goal? Sort by FIT?" |
+| System diagram (A8, M4) | Series system only in text | Reliability block diagram / fault tree of the 6 slots | "Just a diagram would help" |
+| Recall band (A9) | 97.5th percentile line only | Estimate with 2.5th–97.5th band | "Repeat for 2.5th" |
+| Financial equations (A10) | Described in words | E12, E30, E31 written out; bounds explained | "State equation" |
+| Units (A11) | "Failures per 1,000 vehicles" next to FIT | FIT = rate, failures = count over the mission, labelled | "FIT? or failures?" |
+| Value vs current practice (A12) | Not shown | Naive datasheet comparison next to our common-basis result | "Compare yours vs what exists now" |
+| Supplier difference test (M2) | Exact two-rate test (E21) | Add the likelihood ratio test from the course | Course method for "are two vendors equivalent?" |
+| More real candidates (M12) | Add other manufacturers' data | Superseded by C5 (hypothetical suppliers) | Non-TI data unreliable (C1) |
+
+The dashboard is on hold until the team discusses it.

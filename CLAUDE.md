@@ -49,6 +49,10 @@ A web front end is possible later; it must call the same `select()`.
    sensitivity table (Table 5), including lognormal and Weibull with SEMATECH (2000) shapes (A16).
 7. Requirement: a part or system meets the target if its 95% lower bound on R(mission) >= target;
    the course chi-square form is the maximum failure rate chi2.ppf(0.95, 2f+2) / (2 D).
+8. Better or tied (step 7, E34-E35): a candidate is called more reliable only when the exact two-rate test
+   on failures shows it (p < 0.05); otherwise candidates are tied. The recommended combination is the
+   cheapest that meets the target among those no other combination significantly beats (A23). Never rank
+   by the estimate alone: with zero failures it ranks by test size.
 
 ## Rules
 
@@ -76,8 +80,11 @@ The current list is in ROADMAP Section 14, and each part's notes are in the `fla
   **The model uses test data only.** Published FITs, their verification and our calculated FIT are
   stored in `data/reference/published_fit.csv`; they are used only to validate the simulator,
   never as inputs (team decisions 2026-10-30 and 2026-10-31). Never overwrite a published value.
-- TI rows reproduce. RH850 and LTC6811 are verified manufacturer values on a larger basis than our
-  test data. ADuM4135's 11.28 is not verified.
+- **Only the TI rows are model data** (A20, team decision 2026-12-03, `role` column). TI rows reproduce.
+  The Renesas and ADI rows are `reference only`: RH850's published 0.0011 FIT is a process-level basic
+  failure rate; the ADI table sample sizes are 30-107x the basis their published FITs imply. They show
+  why reports can't be compared directly; the multi-supplier comparison uses hypothetical suppliers.
+- Every change to the model is listed in `docs/model_changes.md` (before / after / why).
 - ISL78714 (failures blank) and MAX31730 (sample size blank) are excluded from simulation until
   their reports are checked.
 - Never fill a blank raw value with a guess.

@@ -10,7 +10,8 @@ import pandas as pd
 
 # Columns a candidates file may have (data/examples/candidates_example.csv); see data/codebook.md
 CANDIDATE_COLUMNS = ("slot", "name", "supplier", "test_temp_c", "test_hours", "sample_size", "failures",
-                     "fit", "mttf_hours", "ref_temp_c", "conf_level", "ea_ev", "unit_price_usd", "qty_per_vehicle")
+                     "fit", "mttf_hours", "ref_temp_c", "conf_level", "ea_ev", "unit_price_usd", "qty_per_vehicle",
+                     "basis")
 REQUIRED_COLUMNS = ("slot", "name", "test_temp_c")
 GROUP_COLUMNS = ("test_temp_c", "test_hours", "sample_size", "failures")
 
@@ -57,8 +58,8 @@ def read_candidates(path):
         raise ValueError(f"{path}: missing columns {', '.join(sorted(missing))}")
     out = []
     for _, rows in df.groupby(["slot", "name"], sort=False):
-        recs = [{k: (None if pd.isna(v) else v) for k, v in r.items() if k in CANDIDATE_COLUMNS}
-                for r in rows.to_dict("records")]
+        # every column is kept, so the input check (A25) can name the ones it does not recognize
+        recs = [{k: (None if pd.isna(v) else v) for k, v in r.items()} for r in rows.to_dict("records")]
         c = dict(recs[0])
         if len(recs) > 1:
             c["groups"] = [{k: r.get(k) for k in GROUP_COLUMNS} for r in recs]
@@ -149,6 +150,7 @@ def summary_text(sel):
         lines.append("Parts per vehicle: " + "; ".join(parts)
                      + ". System rate, failures and costs count every part.")
     lines += [f"Note: {w}" for w in sel.warnings]
+    lines += input_check_lines(sel)
 
     lines += ["", "RECOMMENDED COMBINATION", "-" * 84]
     lines += recommended_block(sel)
@@ -173,6 +175,20 @@ def summary_text(sel):
 
     lines += ["", "RELIABILITY VERDICT IN EACH SLOT", "-" * 84, slot_verdict_table(sel).to_string(index=False)]
     return "\n".join(lines)
+
+
+# input_check_lines(): A25, the entries that were excluded or carry a warning (all entries are in the
+# saved input-check CSV)
+def input_check_lines(sel):
+    rep = sel.input_report
+    if rep is None or rep.empty or (rep["status"] == "used").all():
+        return []
+    n_ex = int((rep["status"] == "excluded").sum())
+    lines = ["", f"INPUT CHECK: {len(rep) - n_ex} of {len(rep)} entries used, {n_ex} excluded", "-" * 84]
+    for r in rep[rep["status"] != "used"].itertuples():
+        lines.append(f"  {'EXCLUDED' if r.status == 'excluded' else 'Warning '} entry {r.entry} "
+                     f"({r.name or 'no name'}, {r.slot or 'no slot'}): {r.reasons}")
+    return lines
 
 
 # recommended_block(): step 7 (A23, E34-E35): the recommended combination and how it compares with the

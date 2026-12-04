@@ -31,6 +31,7 @@ from functions.arrhenius import EA_MAX, EA_MIN, accel_factor, effective_af, max_
 from functions.evidence import lambda_ci, lambda_percentile, mttf_hours
 from functions.life_models import MODELS, mission_afr
 from functions.library import SLOTS, load_library
+from functions.input_checks import check_candidates
 from functions.verdicts import combination_better, slot_summary, slot_verdicts
 from functions.reliability import DEFAULT_WARRANTY_HOURS, b_life, reliability, unreliability
 
@@ -225,6 +226,8 @@ class Selection:
     lam_draws: dict = field(default_factory=dict, repr=False)   # Ea range only: name -> the same rates
                                                                 # for every Ea draw
     picks: dict = field(default_factory=dict)      # the three best combinations (pick_combinations())
+    input_report: pd.DataFrame = field(default_factory=pd.DataFrame)   # A25: one row per entry, its status
+                                                                       # (used / used with warning / excluded)
 
 
 # rates(): E3-E4, E18 for one candidate: D = sum over its test groups of n t AF(group temperature ->
@@ -300,7 +303,13 @@ def select(candidates, condition, mission_hours=DEFAULT_MISSION_HOURS, target_r=
         raise ValueError(f"life model must be one of {MODELS}")
     if conf != 0.95:
         raise ValueError("the confidence interval is fixed at 95% (A13)")
-    cand = clean_candidates(candidates, library, prices)
+    # A25 input check: every entry is checked first; unusable entries are excluded with the reason and the
+    # rest still run (functions/input_checks.py). Only if nothing is usable does the run stop.
+    checked, input_report = check_candidates(candidates, default_ea(library) if ea_ev is None else float(ea_ev))
+    if not checked:
+        lines = [f"  entry {r.entry} ({r.name}): {r.reasons}" for r in input_report.itertuples()]
+        raise ValueError("no usable candidate. Input check:\n" + "\n".join(lines))
+    cand = clean_candidates(checked, library, prices)
     qty = candidate_quantities(cand, quantities)
     t_w = mission_hours if warranty_hours is None else warranty_hours
     ea0 = default_ea(library) if ea_ev is None else float(ea_ev)
@@ -407,7 +416,7 @@ def select(candidates, condition, mission_hours=DEFAULT_MISSION_HOURS, target_r=
                 "n_draws": n_draws if ea_range else None, "seed": seed if ea_range else None,
                 "quantities": qty, "default_mission": mission_hours == DEFAULT_MISSION_HOURS,
                 "slot_verdicts": {slot: v[2] for slot, v in verdicts.items()}}
-    return Selection(table, combos, list(dict.fromkeys(warnings)), settings, lam, lam_draws, picks)
+    return Selection(table, combos, list(dict.fromkeys(warnings)), settings, lam, lam_draws, picks, input_report)
 
 
 # ea_columns(): A2 Monte Carlo summaries for one part or system (rates per Ea draw):

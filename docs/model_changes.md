@@ -23,6 +23,7 @@ or build) · **Dropped** (tried and not kept).
 | C6 | Grade the simulator against a known truth (done); against a lognormal truth (planned) | Part done 2026-12-03 | Validation |
 | C7 | Remaining model items from the feedback and the new course material | Planned | several |
 | C8 | Step 7: "better or tied?" verdict at the vehicle level; cost decides among ties | Done 2026-12-03 | Methods, Results, Validation |
+| C9 | Input check: every entry checked, unusable ones excluded with the reason, inconsistent reporting flagged | Done 2026-12-03 | Methods, Implementation |
 
 What did **not** change: Arrhenius AF (E2), device-hours D = n·t·AF (E3), the failure-rate estimate and
 its chi-square bounds (E4), the series system λsys = Σ qλ, the requirement (95% lower bound on
@@ -250,6 +251,46 @@ wear-out truth.
   - a demo scenario with one clearly worse supplier, labelled as a demo, to show a "significantly
     better" verdict;
   - the pick-rate study as a tested function.
+
+## C9. Input check — Done
+
+- **Before:**
+  - One bad entry (a misspelled slot, a row with no data) stopped the whole run at the first error.
+  - **Blank failures in raw test data were silently read as 0 failures**: a guess, and an optimistic one.
+  - Test data and a published FIT that disagreed were not compared: the FIT was ignored without a note.
+  - FIT and MTTF were not checked against each other.
+- **After (ROADMAP A25, Section 5b; full table in `data/codebook.md`):**
+  - Every entry is checked before any calculation, and all problems are reported at once.
+  - Each entry is **used**, **used with warning** or **excluded**, with the reasons. Excluded entries are
+    left out and the rest still run. The run stops only if nothing is usable, and then it lists every reason.
+  - **Blanks are never filled.** Blank failures exclude the test data; the entry falls back to its published
+    FIT or MTTF if it has one, otherwise it is excluded.
+  - **"Reported differently":** when an entry gives both test data and a published value, the FIT is
+    recalculated from the test data at the published value's own temperature and confidence. More than 2×
+    apart is flagged. The test data is used (the common basis) unless the user sets `basis = published`.
+  - **FIT vs MTTF more than 2× apart** is flagged.
+  - Also noted:
+    - a confidence level written as a percent (read as one);
+    - an unusual Ea or test temperature;
+    - a zero price;
+    - unknown columns;
+    - duplicates.
+- **Why:**
+  - The same mismatches that made us move the Renesas and ADI rows to reference only (C1, C2) will appear in
+    any file a user uploads.
+  - The tool must find them itself and say so, not hide them or stop.
+- **Shown on real data:** `data/examples/input_check_demo.csv` gives the 7 real parts with their published
+  FITs.
+  - The check flags RH850 (14,000×), LTC6811-1 (107×; FIT vs MTBF 206×), ADuM141E (45×) and ADuM4135 (30×).
+  - ISL78714 and MAX31730 fall back to their published FIT.
+  - TI C2000 passes clean.
+  - That is the team's manual finding, reproduced automatically.
+- **Where:**
+  - `functions/input_checks.py`;
+  - `select()` in `functions/candidates.py`;
+  - `read_candidates()` and `input_check_lines()` in `functions/interface.py`;
+  - `code/05_make_input_check_demo.py`;
+  - tests in `tests/test_input_checks.py` (12 tests).
 
 ## C7. Remaining model items — Planned
 

@@ -130,11 +130,36 @@ one candidate entered in report-summary form (UCC21750's published 0.2 FIT at 55
 | `test_hours`, `sample_size`, `failures` | raw-data form | h, devices, count | Raw test data (E3, E4) |
 | `fit` or `mttf_hours` | summary form | FIT or h | The report's FIT or MTTF/MTBF (E15) |
 | `ref_temp_c` | summary form, optional | °C | Temperature the FIT/MTTF refers to (default `test_temp_c`) |
-| `conf_level` | summary form, optional | fraction | Confidence level of the FIT/MTTF (default 0.60, A11) |
+| `conf_level` | summary form, optional | fraction | Confidence level of the FIT/MTTF (default 0.60, A11); a value from 1 to 100 is read as a percent |
 | `ea_ev` | optional | eV | Activation energy stated in the report (default: the library's 0.7 eV, A12) |
 | `unit_price_usd` | optional | USD | Purchase price (default: the Sheet2 average for the slot, A14) |
 | `qty_per_vehicle` | optional | count | How many of this part one vehicle uses (default 1, A10); may differ between candidates of a slot |
+| `basis` | optional | | `test data` (default) or `published`: which evidence to use when an entry gives both and they disagree (A25) |
 | `source` | no | | Where the values come from (not read by the code) |
+
+**Input check (A25, `functions/input_checks.py`).** Every entry is checked before the calculation and gets a
+status: `used`, `used with warning` or `excluded`, with the reasons. The summary lists the entries that are
+not simply used, and every run saves `results/tables/runs/<run>_input_check.csv`.
+
+| Situation | Result |
+|---|---|
+| Slot not recognized, no name, test temperature blank, duplicate slot + name | excluded |
+| A value that is not a number; negative failures; failures above the sample size; quantity not a whole number ≥ 1; negative price; FIT or MTTF ≤ 0; confidence level outside 0–1 (or 0–100%); `basis` not `test data` / `published` | excluded |
+| Failures blank in raw test data | test data not used (**never assumed to be 0**); the published FIT/MTTF is used if given, else excluded |
+| Test hours or sample size blank | as above |
+| Test data and published FIT/MTTF more than 2× apart at the published temperature and confidence | used with warning "reported differently"; test data used unless `basis = published` |
+| FIT and MTTF more than 2× apart | used with warning; the FIT is the published value |
+| Published value without failures | used with warning: 0 assumed to convert it (the least evidence, so the widest bounds) |
+| Confidence level written as a percent (e.g. 60) | used with warning: read as 60% |
+| Ea outside 0.3–1.5 eV, test temperature outside 25–200 °C, price 0, unrecognized column | used with warning |
+
+## `data/examples/input_check_demo.csv`: the input check on real data
+
+Written by `code/05_make_input_check_demo.py` from `data/components.csv` and `data/reference/published_fit.csv`
+(nothing invented): 7 real parts entered with their test data AND their published FIT. TI C2000 passes; RH850,
+LTC6811-1, ADuM141E and ADuM4135 are flagged "reported differently" (14,000×, 107×, 45×, 30×); LTC6811-1's
+FIT and MTBF disagree 206×; ISL78714 (failures blank) and MAX31730 (sample size blank) fall back to their
+published FIT with a warning.
 
 ## `data/prices.csv`: unit prices (Sheet2), used for cost
 

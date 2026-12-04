@@ -53,6 +53,9 @@ A web front end is possible later; it must call the same `select()`.
    on failures shows it (p < 0.05); otherwise candidates are tied. The recommended combination is the
    cheapest that meets the target among those no other combination significantly beats (A23). Never rank
    by the estimate alone: with zero failures it ranks by test size.
+9. Input check (A25, functions/input_checks.py): every entry is checked first; unusable entries are excluded
+   with the reason, the rest run. Never read a blank as 0. Test data vs a published value more than 2x apart
+   is flagged "reported differently" (test data used unless basis = published).
 
 ## Rules
 

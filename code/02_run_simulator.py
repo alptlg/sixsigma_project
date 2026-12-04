@@ -152,6 +152,7 @@ def report(sel, details):
     stem = RUNS / datetime.now().strftime("run_%Y%m%d_%H%M%S")
     sel.candidates.to_csv(f"{stem}_candidates.csv", index=False)
     sel.combinations.to_csv(f"{stem}_combinations.csv", index=False)
+    sel.input_report.to_csv(f"{stem}_input_check.csv", index=False)
     print(f"\nFull results (every combination, R(mission), MTTF, B0.1) saved to\n"
           f"{Path(stem).relative_to(ROOT)}_candidates.csv and _combinations.csv"
           + ("" if details else " (--details prints R, MTTF and B0.1)"))

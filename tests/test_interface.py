@@ -40,4 +40,4 @@ def test_read_candidates_blank_cells_become_none(tmp_path):
     f.write_text("slot,name,test_temp_c,fit,unit_price_usd,notes\nGate driver,a,125,2.0,,ignored\n")
     c = read_candidates(f)[0]
     assert c["fit"] == 2.0 and c["unit_price_usd"] is None
-    assert "notes" not in c and set(c) <= set(CANDIDATE_COLUMNS)
+    assert c["notes"] == "ignored"      # kept, so the input check (A25) can say it is not recognized

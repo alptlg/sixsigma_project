@@ -1,0 +1,261 @@
+{
+ "_note": "Teaching examples for the dashboard's Load example menu. MADE-UP suppliers and test data (Veltrix Micro, Norvane Devices, Quillon Semi are invented names), not real reports. Recovered 2026-12-13 from the deployed dashboard build; results are recomputed by select() on every load.",
+ "examples": [
+  {
+   "id": "zero_failures",
+   "title": "Zero failures, small vs large test",
+   "description": "Four example suppliers, every test with 0 failures; only the number of devices tested differs (30 to 1,900). With no failures the estimate is set by the test size alone: the 30- and 77-device tests miss the target, the 300- and 1,900-device tests meet it.",
+   "parts": [
+    {
+     "slot": "ECU MCU",
+     "manufacturer": "Veltrix Micro (n=30)",
+     "op_temp_c": 55,
+     "qty_per_vehicle": 1,
+     "test_temp_c": 125,
+     "test_hours": 1000,
+     "sample_size": 30,
+     "failures": 0,
+     "ea_ev": 0.7,
+     "unit_price_usd": 6.4
+    },
+    {
+     "slot": "ECU MCU",
+     "manufacturer": "Norvane Devices (n=77)",
+     "op_temp_c": 55,
+     "qty_per_vehicle": 1,
+     "test_temp_c": 125,
+     "test_hours": 1000,
+     "sample_size": 77,
+     "failures": 0,
+     "ea_ev": 0.7,
+     "unit_price_usd": 6.9
+    },
+    {
+     "slot": "ECU MCU",
+     "manufacturer": "Quillon Semi (n=300)",
+     "op_temp_c": 55,
+     "qty_per_vehicle": 1,
+     "test_temp_c": 125,
+     "test_hours": 1000,
+     "sample_size": 300,
+     "failures": 0,
+     "ea_ev": 0.7,
+     "unit_price_usd": 7.6
+    },
+    {
+     "slot": "ECU MCU",
+     "manufacturer": "Halvern Systems (n=1900)",
+     "op_temp_c": 55,
+     "qty_per_vehicle": 1,
+     "test_temp_c": 125,
+     "test_hours": 1000,
+     "sample_size": 1900,
+     "failures": 0,
+     "ea_ev": 0.7,
+     "unit_price_usd": 8.3
+    }
+   ],
+   "arrangement": {}
+  },
+  {
+   "id": "tied",
+   "title": "Tied despite different counts",
+   "description": "Three example suppliers with 0, 2 and 12 failures in 1,900 devices each. The exact test cannot separate 0 from 2 (tied), so the recommendation is the cheaper of the two, not the one with the lower estimate. 12 failures is significantly worse and carries a recall risk.",
+   "parts": [
+    {
+     "slot": "ECU MCU",
+     "manufacturer": "Veltrix Micro",
+     "op_temp_c": 55,
+     "qty_per_vehicle": 1,
+     "test_temp_c": 125,
+     "test_hours": 1000,
+     "sample_size": 1900,
+     "failures": 0,
+     "ea_ev": 0.7,
+     "unit_price_usd": 14.2
+    },
+    {
+     "slot": "ECU MCU",
+     "manufacturer": "Norvane Devices",
+     "op_temp_c": 55,
+     "qty_per_vehicle": 1,
+     "test_temp_c": 125,
+     "test_hours": 1000,
+     "sample_size": 1900,
+     "failures": 2,
+     "ea_ev": 0.7,
+     "unit_price_usd": 6.4
+    },
+    {
+     "slot": "ECU MCU",
+     "manufacturer": "Quillon Semi",
+     "op_temp_c": 55,
+     "qty_per_vehicle": 1,
+     "test_temp_c": 125,
+     "test_hours": 1000,
+     "sample_size": 1900,
+     "failures": 12,
+     "ea_ev": 0.7,
+     "unit_price_usd": 5.6
+    }
+   ],
+   "arrangement": {}
+  },
+  {
+   "id": "premium",
+   "title": "Premium vs budget",
+   "description": "A premium supplier with 0 failures in 1,900 devices against a mid-range and a budget supplier. The budget part is cheapest per unit but misses the target; the mid-range part meets it but is significantly less reliable. Both carry a recall risk, so their total cost per 1,000 vehicles is far higher than the premium part's.",
+   "parts": [
+    {
+     "slot": "ECU MCU",
+     "manufacturer": "Veltrix Micro (premium)",
+     "op_temp_c": 55,
+     "qty_per_vehicle": 1,
+     "test_temp_c": 125,
+     "test_hours": 1000,
+     "sample_size": 1900,
+     "failures": 0,
+     "ea_ev": 0.7,
+     "unit_price_usd": 14.5
+    },
+    {
+     "slot": "ECU MCU",
+     "manufacturer": "Norvane Devices (mid-range)",
+     "op_temp_c": 55,
+     "qty_per_vehicle": 1,
+     "test_temp_c": 125,
+     "test_hours": 1000,
+     "sample_size": 600,
+     "failures": 3,
+     "ea_ev": 0.7,
+     "unit_price_usd": 9.2
+    },
+    {
+     "slot": "ECU MCU",
+     "manufacturer": "Quillon Semi (budget)",
+     "op_temp_c": 55,
+     "qty_per_vehicle": 1,
+     "test_temp_c": 125,
+     "test_hours": 1000,
+     "sample_size": 600,
+     "failures": 16,
+     "ea_ev": 0.7,
+     "unit_price_usd": 4.8
+    }
+   ],
+   "arrangement": {}
+  },
+  {
+   "id": "hot_climate",
+   "title": "Same part, five climates",
+   "description": "One example part with identical test data, used at 35, 55, 85, 105 and 125 °C. Arrhenius acceleration shrinks as the use temperature rises, so the same part passes the target in a cool car and fails in a hot engine bay. The page takes one operating temperature per part, so a duty cycle is shown as separate rows.",
+   "parts": [
+    {
+     "slot": "ECU MCU",
+     "manufacturer": "Norvane Devices (arctic, 35 °C)",
+     "op_temp_c": 35,
+     "qty_per_vehicle": 1,
+     "test_temp_c": 125,
+     "test_hours": 1000,
+     "sample_size": 1900,
+     "failures": 1,
+     "ea_ev": 0.7,
+     "unit_price_usd": 7.2
+    },
+    {
+     "slot": "ECU MCU",
+     "manufacturer": "Norvane Devices (temperate, 55 °C)",
+     "op_temp_c": 55,
+     "qty_per_vehicle": 1,
+     "test_temp_c": 125,
+     "test_hours": 1000,
+     "sample_size": 1900,
+     "failures": 1,
+     "ea_ev": 0.7,
+     "unit_price_usd": 7.2
+    },
+    {
+     "slot": "ECU MCU",
+     "manufacturer": "Norvane Devices (warm engine bay, 85 °C)",
+     "op_temp_c": 85,
+     "qty_per_vehicle": 1,
+     "test_temp_c": 125,
+     "test_hours": 1000,
+     "sample_size": 1900,
+     "failures": 1,
+     "ea_ev": 0.7,
+     "unit_price_usd": 7.2
+    },
+    {
+     "slot": "ECU MCU",
+     "manufacturer": "Norvane Devices (hot engine bay, 105 °C)",
+     "op_temp_c": 105,
+     "qty_per_vehicle": 1,
+     "test_temp_c": 125,
+     "test_hours": 1000,
+     "sample_size": 1900,
+     "failures": 1,
+     "ea_ev": 0.7,
+     "unit_price_usd": 7.2
+    },
+    {
+     "slot": "ECU MCU",
+     "manufacturer": "Norvane Devices (worst case, 125 °C)",
+     "op_temp_c": 125,
+     "qty_per_vehicle": 1,
+     "test_temp_c": 125,
+     "test_hours": 1000,
+     "sample_size": 1900,
+     "failures": 1,
+     "ea_ev": 0.7,
+     "unit_price_usd": 7.2
+    }
+   ],
+   "arrangement": {}
+  },
+  {
+   "id": "activation_energy",
+   "title": "Activation energy sensitivity",
+   "description": "One example part, identical test data, assumed activation energy 0.5, 0.7 and 0.9 eV. At 0.5 eV the part misses the target; at 0.7 and 0.9 it meets it. The verdict rests on an assumption, which is why 0.5 and 0.9 eV are sensitivity rows in the method.",
+   "parts": [
+    {
+     "slot": "ECU MCU",
+     "manufacturer": "Quillon Semi (Ea 0.5 eV)",
+     "op_temp_c": 65,
+     "qty_per_vehicle": 1,
+     "test_temp_c": 125,
+     "test_hours": 1000,
+     "sample_size": 600,
+     "failures": 2,
+     "ea_ev": 0.5,
+     "unit_price_usd": 7.2
+    },
+    {
+     "slot": "ECU MCU",
+     "manufacturer": "Quillon Semi (Ea 0.7 eV)",
+     "op_temp_c": 65,
+     "qty_per_vehicle": 1,
+     "test_temp_c": 125,
+     "test_hours": 1000,
+     "sample_size": 600,
+     "failures": 2,
+     "ea_ev": 0.7,
+     "unit_price_usd": 7.2
+    },
+    {
+     "slot": "ECU MCU",
+     "manufacturer": "Quillon Semi (Ea 0.9 eV)",
+     "op_temp_c": 65,
+     "qty_per_vehicle": 1,
+     "test_temp_c": 125,
+     "test_hours": 1000,
+     "sample_size": 600,
+     "failures": 2,
+     "ea_ev": 0.9,
+     "unit_price_usd": 7.2
+    }
+   ],
+   "arrangement": {}
+  }
+ ]
+}

@@ -4,6 +4,7 @@
 # The same shapes are saved as the front end's mock data in phase 2 (make_mock.py) and served by the API
 # in phase 3, so the page never changes when the mocks are swapped for the API.
 
+import json
 import math
 from pathlib import Path
 
@@ -21,6 +22,13 @@ PREFILL_PART = {"ECU MCU": "F280049CPZQR", "BMS AFE": "BQ79656PAPRQ1", "Digital 
                 "Current sensor": "TMCS1101A4UQDRQ1"}
 MAX_TABLE_ROWS = 200           # scenario rows sent to the table (6 slots x 4 suppliers = 4,096 scenarios)
 DEFAULT_OP_TEMP_C = 55          # the baseline operating temperature (CLAUDE.md method item 6)
+# Display names for the hypothetical suppliers (looks only; the files keep "Hypothetical A/B/C"). Invented names,
+# not real companies; the final report (3.2) states the mapping.
+DISPLAY_NAMES = {"Hypothetical A": "Veltrix Micro", "Hypothetical B": "Norvane Devices", "Hypothetical C": "Quillon Semi"}
+# A17 [ASSUMPTION, team 2026-11-17]: parts per vehicle per slot (400 V pack, one inverter), the final report's
+# case study (analysis/final_report/case_study.py QTY), so the TI + example suppliers set gives the report's numbers.
+REPORT_QTY = {"ECU MCU": 1, "BMS AFE": 6, "Digital isolator": 2, "Temperature sensor": 2, "Gate driver": 6,
+              "Current sensor": 3}
 
 # Knob ranges (dashboard/design.md Section 4). log: the knob turns on a log scale.
 KNOBS = {
@@ -101,14 +109,15 @@ def example_system(library):
     return parts, {"BMS AFE": "parallel", "Digital isolator": "parallel"}
 
 
-def _csv_parts(d, prices=None):
+def _csv_parts(d, prices=None, qty=None):
     """Rows of a candidates file as dashboard parts: the supplier is the manufacturer, operating temperature
     55 C (the baseline), quantity 1. A blank stays blank (never read as 0, A25): it is left out and the input
     check reports it. A blank price is filled with the slot's Sheet2 price (A14), as the prefill does."""
     prices = load_prices() if prices is None else prices
     out = []
     for _, r in d.iterrows():
-        p = {"slot": r["slot"], "manufacturer": r["supplier"], "op_temp_c": DEFAULT_OP_TEMP_C, "qty_per_vehicle": 1}
+        p = {"slot": r["slot"], "manufacturer": DISPLAY_NAMES.get(r["supplier"], r["supplier"]),
+             "op_temp_c": DEFAULT_OP_TEMP_C, "qty_per_vehicle": (qty or {}).get(r["slot"], 1)}
         for k in PART_KEYS:
             if k in r.index and k not in p and pd.notna(r[k]):
                 p[k] = r[k]
@@ -126,19 +135,20 @@ def examples_payload(library=None):
     small, small_arr = example_system(library)
     all_ti = [{"slot": s["slot"], **{k: v for k, v in s["prefill"].items() if k in PART_KEYS}}
               for s in library["slots"]]
-    mixed = _csv_parts(pd.read_csv(EXAMPLES_DIR / "ti_and_hypothetical.csv"))
+    mixed = _csv_parts(pd.read_csv(EXAMPLES_DIR / "ti_and_hypothetical.csv"), qty=REPORT_QTY)
     demo = _csv_parts(pd.read_csv(EXAMPLES_DIR / "input_check_demo.csv"))
     trade = _csv_parts(pd.read_csv(EXAMPLES_DIR / "trade_off_demo.csv"))
     ex = [
         {"id": "small", "title": "Small demo",
-         "description": "The six real TI parts, the gate driver at 85 °C, two hypothetical MCU suppliers; "
+         "description": "The six real TI parts, the gate driver at 85 °C, two example MCU suppliers (made-up names); "
                         "the AFE and the isolator in parallel.", "parts": small, "arrangement": small_arr},
         {"id": "all_ti", "title": "All TI",
          "description": "One real TI part per slot at 55 °C, all in series: the model's real data (A20).",
          "parts": all_ti, "arrangement": {}},
-        {"id": "ti_hyp", "title": "TI + hypothetical suppliers",
-         "description": "The real TI part plus three hypothetical suppliers per slot (generated, not real data; "
-                        "data/examples/ti_and_hypothetical.csv).", "parts": mixed, "arrangement": {}},
+        {"id": "ti_hyp", "title": "TI + example suppliers (the report's case)",
+         "description": "The real TI part plus three example suppliers per slot (made-up names, generated data, "
+                        "not real reports), with the report's parts per vehicle (A17): the final report's case study "
+                        "at 55 °C.", "parts": mixed, "arrangement": {}},
         {"id": "trade_off", "title": "Trade-off demo",
          "description": "24 scenarios from the TI + hypothetical rows (data/examples/trade_off_demo.csv), picked so every "
                         "figure is readable: some scenarios meet the target, some miss it, and a weak gate driver "
@@ -150,6 +160,8 @@ def examples_payload(library=None):
                         "the test data and the published FIT disagree more than 2x.",
          "parts": demo, "arrangement": {}},
     ]
+    # teaching examples (made-up suppliers and data, data/examples/teaching_examples.json): one idea each
+    ex += json.loads((EXAMPLES_DIR / "teaching_examples.json").read_text(encoding="utf-8"))["examples"]
     return clean({"examples": [{**e, "system": system} for e in ex]})
 
 

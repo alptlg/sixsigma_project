@@ -11,9 +11,22 @@ const RANGE = 'Range: the same quantity with every part at its 2.5th and at its 
   + 'once. Each part\'s own interval is a 95% CI; all parts at their extremes together is a wider, cautious range. '
   + 'Repair and recall costs are fixed inside it.'
 
-const COST = 'Parts: purchase price. Repairs: expected warranty failures × $520 per repair (1.5 h dealer labour + '
-  + 'a $300 module). Recall risk: chance that a part type reaches 10 field failures in a model year of 100,000 '
-  + 'vehicles, × $520 per recalled vehicle. All per the number of vehicles shown.'
+const cost = (repair) => `Parts: purchase price. Repairs: expected warranty failures × ${repair} per repair. Recall risk: `
+  + `chance that a part type reaches 10 field failures in a model year of 100,000 vehicles, × ${repair} per recalled `
+  + 'vehicle, counting only vehicles not already repaired. All per the number of vehicles shown.'
+
+// Better or tied (A23, E34-E35): each slot's verdict from the exact two-rate test, as select() words it.
+function Verdicts({ verdicts }) {
+  const rows = Object.entries(verdicts ?? {})
+  if (!rows.length) return null
+  return (
+    <details className="verdicts">
+      <summary>Better or tied, by slot <Help text="A part is called more reliable only when the exact two-rate test on failures shows it (p < 0.05); otherwise the parts are tied and cost decides." /></summary>
+      <ul>{rows.map(([slot, text]) => (
+        <li key={slot}><span className="dim">{slot}</span> {text.replace(/ \[[^\]]+\]/g, '')}</li>))}</ul>
+    </details>
+  )
+}
 
 export default function Summary({ results, system }) {
   if (!results) return null
@@ -25,6 +38,7 @@ export default function Summary({ results, system }) {
       <section className="panel summary bad" aria-labelledby="sum-h">
         {title}
         <p>No scenario meets the target.</p>
+        <Verdicts verdicts={results.settings.slot_verdicts} />
       </section>
     )
   }
@@ -35,6 +49,7 @@ export default function Summary({ results, system }) {
       {title}
       <p className="combo">{Object.entries(rec?.parts ?? {}).map(([slot, name]) => (
         <span key={slot} className="combo-part"><span className="dim">{slot}</span> {name.replace(` [${slot}]`, '')}</span>))}</p>
+      <Verdicts verdicts={results.settings.slot_verdicts} />
       <div className="qoi">
         <div className="stat">
           <span className="k">System R</span>
@@ -52,7 +67,7 @@ export default function Summary({ results, system }) {
           <span className="k">Total cost per {fmtNum(fleet)} vehicles</span>
           <span className="big num">{fmtMoney(q.total_cost.estimate)}</span>
           <span className="num dim">Range {fmtInterval(q.total_cost.lower, q.total_cost.upper, fmtMoney)}</span>
-          <span className="num dim cost-parts"><Help text={COST} /></span>
+          <span className="num dim cost-parts"><Help text={cost(fmtMoney(results.settings.repair_cost ?? 520))} /></span>
         </div>
       </div>
     </section>

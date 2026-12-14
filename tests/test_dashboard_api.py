@@ -155,16 +155,18 @@ def test_heatmap_rows_are_capped_and_names_shortened():
 def test_example_systems_give_the_readme_numbers():
     # dashboard/README.md Section 4: each example loads through the API and gives the stated numbers
     ex = {e["id"]: e for e in client.get("/api/examples").json()["examples"]}
-    assert list(ex) == ["small", "all_ti", "ti_hyp", "trade_off", "input_check"]
+    assert list(ex) == ["small", "all_ti", "ti_hyp", "trade_off", "input_check", "zero_failures", "tied", "premium",
+                        "hot_climate", "activation_energy"]
     got = {}
     for k, e in ex.items():
         body = {"system": e["system"], "slots": e["arrangement"], "parts": e["parts"]}
         r = client.post("/api/evaluate", json=body)
         assert r.status_code == 200
         got[k] = r.json()
-    assert [(got[k]["n_scenarios"], got[k]["n_meeting_target"]) for k in ex] == [(3, 3), (1, 1), (4096, 2954), (24, 12), (4, 0)]
+    assert [(got[k]["n_scenarios"], got[k]["n_meeting_target"]) for k in ex] == [(3, 3), (1, 1), (4096, 1236), (24, 12), (4, 0),
+                                                                                    (4, 2), (3, 3), (3, 2), (5, 3), (3, 2)]
     assert len(got["ti_hyp"]["scenarios"]) == 200
-    for k, lb, cost in (("small", 0.9999338, 62348), ("all_ti", 0.9999198, 64541), ("ti_hyp", 0.9998414, 48380),
+    for k, lb, cost in (("small", 0.9999338, 62348), ("all_ti", 0.9999198, 64541), ("ti_hyp", 0.9996014, 209278),
                          ("trade_off", 0.9998104, 53154)):
         q = got[k]["recommended"]
         assert q["system_r"]["lower_bound_95"] == pytest.approx(lb, abs=5e-8)
@@ -182,9 +184,16 @@ def test_example_systems_give_the_readme_numbers():
     hours = {p["slot"]: p.get("hours_powered") for p in ex["trade_off"]["parts"]}
     assert hours == {"ECU MCU": None, "BMS AFE": 5840, "Digital isolator": 5840, "Temperature sensor": 5840,
                      "Gate driver": None, "Current sensor": 5840}
-    # every hypothetical supplier is labelled as such in the example data
-    assert all(p["manufacturer"] == "Texas Instruments" or p["manufacturer"].startswith("Hypothetical")
-               for k in ("ti_hyp", "trade_off") for p in ex[k]["parts"])
+    # the TI + example suppliers set is the final report's case study (A17 quantities): same recommended pick
+    rec = got["ti_hyp"]["scenarios"][0]
+    assert rec["system_fit_estimate"] == pytest.approx(31.3, abs=0.05)
+    assert [n.split(" [")[0] for n in rec["parts"].values()] == ["Norvane Devices", "Veltrix Micro", "Veltrix Micro",
+                                                                "Texas Instruments", "Norvane Devices", "Quillon Semi"]
+    # the hypothetical suppliers show under their made-up display names, never as real data
+    names = {p["manufacturer"] for k in ("ti_hyp", "trade_off") for p in ex[k]["parts"]}
+    assert names == {"Texas Instruments", "Veltrix Micro", "Norvane Devices", "Quillon Semi"}
+    # teaching examples: the tied case recommends the cheaper of the two tied suppliers, not the lower estimate
+    assert got["tied"]["scenarios"][0]["parts"]["ECU MCU"].startswith("Norvane Devices")
 
 
 def test_a_server_error_is_logged_with_the_request(monkeypatch, caplog):

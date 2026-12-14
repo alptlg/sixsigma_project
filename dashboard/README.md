@@ -106,7 +106,8 @@ from `tests/test_dashboard_api.py` and this README's check.
 |---|---|---|---|---|---|
 | Small demo | 6 TI + 2 hypothetical MCUs; AFE and isolator in parallel; gate driver at 85 °C | 3 (3) | Hypothetical B MCU + TI | 0.9999855, 0.9999338 | $62,348 |
 | All TI | one real TI part per slot, 55 °C, series | 1 (1) | all TI | 0.9999814, 0.9999198 | $64,541 |
-| TI + hypothetical suppliers | TI + 3 hypothetical per slot (`data/examples/ti_and_hypothetical.csv`) | 4,096 (2,954) | MCU Hyp. B, AFE Hyp. B, isolator Hyp. A, gate driver Hyp. B, current sensor Hyp. C, temp. sensor TI | 0.9999641, 0.9998414 | $48,380 |
+| TI + example suppliers (the report's case) | TI + 3 made-up suppliers per slot (`data/examples/ti_and_hypothetical.csv`, shown as Veltrix Micro / Norvane Devices / Quillon Semi = Hypothetical A / B / C), A17 parts per vehicle | 4,096 (1,236) | MCU Norvane, AFE Veltrix, isolator Veltrix, temp. sensor TI, gate driver Norvane, current sensor Quillon (system FIT 31.3, as in the report) | 0.9999086, 0.9996014 | $209,278 |
+| Teaching examples (5) | `data/examples/teaching_examples.json`, made-up suppliers: zero failures small vs large test, tied despite different counts, premium vs budget, same part in five climates, activation energy | 4, 3, 3, 5, 3 | one idea each | | |
 | Trade-off demo | 3 TI + 8 hypothetical rows (`data/examples/trade_off_demo.csv`) | 24 (12) | TI MCU, Hyp. A AFE, TI isolator, Hyp. C temp. sensor, Hyp. B gate driver, Hyp. C current sensor | 0.9999561, 0.9998104 | $53,154 |
 | Input-check demo | real report rows, TI + Renesas + ADI (`data/examples/input_check_demo.csv`) | 4 (0) | none meets the target | – | – |
 

@@ -11,21 +11,22 @@ import matplotlib
 
 matplotlib.use("Agg")             # no screen: figures are drawn to SVG text
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
 
-from dashboard.api.schemas import EvaluateRequest, FiguresRequest, PreviewRequest
+from dashboard.api.export import export_file
+from dashboard.api.schemas import EvaluateRequest, ExportRequest, FiguresRequest, PreviewRequest
 from dashboard.api.serialize import (evaluate_payload, examples_payload, figures_payload, library_payload,
                                      preview_payload)
 
-VERSION = "0.6.0"
+VERSION = "0.7.0"
 app = FastAPI(title="TASER-EV reliability simulator API", version=VERSION,
               description="Supplier selection for EV electronics: Arrhenius acceleration, chi-square 95% bounds, "
                           "constant hazard, series and parallel slots (ROADMAP E1-E38).")
 
 # Localhost only in v1: the Vite dev server on any local port may call the API
 app.add_middleware(CORSMiddleware, allow_origin_regex=r"http://(localhost|127\.0\.0\.1)(:\d+)?",
-                   allow_methods=["GET", "POST"], allow_headers=["Content-Type"])
+                   allow_methods=["GET", "POST"], allow_headers=["Content-Type"], expose_headers=["Content-Disposition"])
 
 _LIBRARY = None
 _EXAMPLES = None
@@ -115,3 +116,18 @@ def figures(req: FiguresRequest):
             return figures_payload(_parts(req.parts), s.mission_hours, s.target_r, req.slots or None,
                                    s.fleet_size, s.replacement_cost, req.theme)
     return _logged("/api/figures", req, draw)
+
+
+@app.post("/api/export")
+def export(req: ExportRequest):
+    """The results as an Excel workbook or a PDF with the sections the user ticked (recommendation, top 3
+    scenario circuits, figures). Same numbers as /api/evaluate and /api/figures."""
+    def run():
+        try:
+            with _DRAWING:
+                data, media, name = export_file(_parts(req.parts), req.system.model_dump(), req.slots,
+                                                req.format, req.sections)
+        except ValueError as e:
+            raise HTTPException(422, detail=str(e).split("\n")[0])
+        return Response(data, media_type=media, headers={"Content-Disposition": f'attachment; filename="{name}"'})
+    return _logged("/api/export", req, run)

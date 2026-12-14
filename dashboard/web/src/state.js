@@ -95,8 +95,8 @@ export function reducer(state, action) {
       return { ...initialState(action.example.system), arrangement: { ...action.example.arrangement }, parts,
         nextId: parts.length + 1 }
     }
-    case 'clear':
-      return initialState(state.system)
+    case 'clear':          // the whole page back to blank, settings included (2026-12-14)
+      return initialState()
     default:
       throw new Error(`unknown action ${action.type}`)
   }

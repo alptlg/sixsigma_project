@@ -188,7 +188,7 @@ def _records(df, cols):
 
 
 def evaluate_payload(parts, mission_hours=DEFAULT_MISSION_HOURS, target_r=DEFAULT_TARGET_R, arrangement=None,
-                     fleet_size=1000, replacement_cost=None):
+                     fleet_size=1000, replacement_cost=None, max_rows=MAX_TABLE_ROWS):
     """POST /api/evaluate: everything after a submit. If no part is usable, returns the input check's report
     and the reason instead of results (A25: every problem is shown at once)."""
     try:
@@ -206,8 +206,10 @@ def evaluate_payload(parts, mission_hours=DEFAULT_MISSION_HOURS, target_r=DEFAUL
     slots_used = [s for s in SLOTS if s in sc.columns]
     # the table gets the first MAX_TABLE_ROWS scenarios in the dashboard's order (recommended, then meeting
     # the target by cost); the counts cover all of them
-    scenarios = _records(sc.head(MAX_TABLE_ROWS), SCENARIO_COLUMNS)
-    for rec, (_, row) in zip(scenarios, sc.head(MAX_TABLE_ROWS).iterrows()):
+    # (the export asks for every scenario: max_rows=None)
+    shown = sc if max_rows is None else sc.head(max_rows)
+    scenarios = _records(shown, SCENARIO_COLUMNS)
+    for rec, (_, row) in zip(scenarios, shown.iterrows()):
         rec["parts"] = {s: row[s] for s in slots_used}
     # R over hours for the top 3 scenarios (figure b in phase 5), 0 to 2 x mission
     t = np.linspace(0, 2 * mission_hours, 41)

@@ -49,7 +49,7 @@ export default function PartsList({ slots, parts, arrangement, results, dispatch
                         : <span className="num" title="Estimated from this part's own test data at its operating temperature">est. {fmtNum(r.fit_estimate)} FIT</span>}
                       {rep?.status === 'used with warning' && <span className="warn-text note-mark" tabIndex={0} title={rep.reasons}
                         aria-label={`Input-check note: ${rep.reasons}`}>! note</span>}</div>}
-                    {rep?.status === 'excluded' && <div className="error">✕ excluded: {rep.reasons}</div>}
+                    {rep?.status === 'excluded' && <div className="error">Excluded: {rep.reasons}</div>}
                     <div className="row-actions">
                       <button type="button" onClick={() => dispatch({ type: 'edit', id: p.id })}>Edit</button>
                       <button type="button" onClick={() => dispatch({ type: 'remove', id: p.id })} aria-label={`Remove ${p.manufacturer} from ${slot}`}>Remove</button>

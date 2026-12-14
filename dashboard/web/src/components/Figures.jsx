@@ -46,7 +46,7 @@ export default function Figures({ results, figs }) {
           <figure className="fig">
             <header className="fig-dialog-head">
               <h3 id="fig-dialog-h">({shown.id}) {shown.title}</h3>
-              <button type="button" onClick={() => setOpen(null)} aria-label="Close the figure">✕</button>
+              <button type="button" onClick={() => setOpen(null)} aria-label="Close the figure">Close</button>
             </header>
             <div className="fig-svg" role="img" aria-label={`(${shown.id}) ${shown.title}`}
               dangerouslySetInnerHTML={{ __html: figs?.[shown.key] ?? '' }} />

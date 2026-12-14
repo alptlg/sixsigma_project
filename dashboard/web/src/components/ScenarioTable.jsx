@@ -10,9 +10,9 @@ const COLS = [
   { key: 'parts', label: 'Parts', sort: false },
   { key: 'system_r_mission_estimate', label: 'System R' },
   { key: 'system_r_lower_bound', label: '95% lower bound' },
-  { key: 'system_fit_estimate', label: 'System FIT [95% CI]' },
+  { key: 'system_fit_estimate', label: 'System FIT [range*]' },
   { key: 'meets_target_at_confidence', label: 'Meets target' },
-  { key: 'total_cost_estimate', label: 'Total cost [95% CI]' },
+  { key: 'total_cost_estimate', label: 'Total cost [range*]' },
 ]
 
 export default function ScenarioTable({ results, slots }) {
@@ -51,6 +51,7 @@ export default function ScenarioTable({ results, slots }) {
           </tbody>
         </table>
       </div>
+      <p className="hint">* Range: every part at its 2.5th and at its 97.5th percentile failure rate at once (wider than a 95% CI of the system).</p>
       {rows.length > SHORT && (
         <button type="button" className="show-all" aria-expanded={all} onClick={() => setAll((a) => !a)}>
           {all ? `Show first ${SHORT}` : `Show all scenarios (${fmtInt(results.n_scenarios)})`}

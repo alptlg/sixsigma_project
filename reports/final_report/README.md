@@ -18,9 +18,11 @@ folder holds what the report is built from: the plan below, the key-numbers file
 | Path | What | Made by |
 |---|---|---|
 | `README.md` | This plan and the checklist | by hand |
-| `results/key_numbers.md` | Every number the Results section quotes, with its 2.5th–97.5th band | `analysis/final_report/01_results.py` (to write) |
+| `change_notes.md` | **Read first.** Per change: what the instructor said, what Janset decided, what we changed (repo and Google Doc) | by hand, every change |
+| `drafts/` | Draft report text waiting for review before it goes into the Google Doc | by hand |
+| `results/key_numbers.md` | Every number the Results section quotes, with its 2.5th–97.5th band | `analysis/final_report/01_results.py` |
 | `results/tables/`, `results/figures/` | Report tables (CSV) and plotnine figures | same script |
-| `financial/key_numbers_financial.md` | Financial Impacts numbers: repair cost, recall risk, cost of poor quality | `analysis/final_report/02_financial_impacts.py` (to write) |
+| `financial/key_numbers_financial.md` | Financial Impacts numbers: repair cost, recall risk, cost of poor quality | `analysis/final_report/02_financial_impacts.py` |
 | `financial/tables/`, `financial/figures/` | Financial tables and figures | same script |
 | `dashboard/` | Screenshots of the website for the Implementation section | by hand |
 
@@ -53,8 +55,8 @@ acronym defined on first use [D4], every chart with its goal, takeaway and 2.5th
 ## Status
 
 - [x] Folder and plan (2026-12-06)
-- [ ] Recall cost for the report analyses switched to the built-up electronics cost [A14]
-- [ ] `analysis/final_report/01_results.py` and `results/key_numbers.md`
-- [ ] `analysis/final_report/02_financial_impacts.py` and `financial/key_numbers_financial.md`
+- [x] Recall cost for the report analyses switched to the built-up electronics cost, $520 [A14, A28]
+- [x] `analysis/final_report/01_results.py` and `results/key_numbers.md` (C4 2026-12-07; C5 results 2026-12-12)
+- [x] `analysis/final_report/02_financial_impacts.py` and `financial/key_numbers_financial.md` (2026-12-12)
 - [ ] Dashboard screenshots
 - [ ] Draft text, section by section, checked against `docs/feedback_rough_draft.md`

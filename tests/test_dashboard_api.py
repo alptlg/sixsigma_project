@@ -164,8 +164,8 @@ def test_example_systems_give_the_readme_numbers():
         got[k] = r.json()
     assert [(got[k]["n_scenarios"], got[k]["n_meeting_target"]) for k in ex] == [(3, 3), (1, 1), (4096, 2954), (24, 12), (4, 0)]
     assert len(got["ti_hyp"]["scenarios"]) == 200
-    for k, lb, cost in (("small", 0.9999338, 62348), ("all_ti", 0.9999198, 64541), ("ti_hyp", 0.9999290, 46308),
-                         ("trade_off", 0.9998104, 60384)):
+    for k, lb, cost in (("small", 0.9999338, 62348), ("all_ti", 0.9999198, 64541), ("ti_hyp", 0.9998414, 48380),
+                         ("trade_off", 0.9998104, 53154)):
         q = got[k]["recommended"]
         assert q["system_r"]["lower_bound_95"] == pytest.approx(lb, abs=5e-8)
         assert q["total_cost"]["estimate"] == pytest.approx(cost, abs=1)

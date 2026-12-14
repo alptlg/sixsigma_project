@@ -10,10 +10,10 @@ Every number: estimate (2.5th - 97.5th percentile case). The 2.5th percentile ca
 - Expected field failures in the fleet: before 5.74 (0.00327 - 30.6); after 2.94 (0 - 15.6); saving 2.8 (0.00327 - 14.9)
 - P(at least one recall): before 0.0026 (0 - 0.986); after 2.2e-06 (0 - 0.267); saving 0.0026 (0 - 0.719)
 - Warranty replacements (part price): before $90 ($0 - $481); after $36 ($0 - $194); saving $54 ($0 - $287)
-- Expected recall cost: before $114,488 ($0 - $46,982,251); after $97 ($0 - $12,454,929); saving $114,391 ($0 - $34,527,322)
-- Cost of poor quality (warranty + recall): before $114,578 ($0 - $46,982,731); after $133 ($0 - $12,455,123); saving $114,445 ($0 - $34,527,608)
+- Expected recall cost: before $114,484 ($0 - $46,974,241); after $97 ($0 - $12,454,067); saving $114,387 ($0 - $34,520,174)
+- Cost of poor quality (warranty + recall): before $114,574 ($0 - $46,974,721); after $133 ($0 - $12,454,261); saving $114,441 ($0 - $34,520,460)
 - Purchase: before $28,606,000 ($28,606,000 - $28,606,000); after $27,360,000 ($27,360,000 - $27,360,000); saving $1,246,000 ($1,246,000 - $1,246,000)
-- Total (purchase + COPQ): before $28,720,578 ($28,606,000 - $75,588,731); after $27,360,133 ($27,360,000 - $39,815,123); saving $1,360,445 ($1,246,000 - $35,773,608)
+- Total (purchase + COPQ): before $28,720,574 ($28,606,000 - $75,580,721); after $27,360,133 ($27,360,000 - $39,814,261); saving $1,360,441 ($1,246,000 - $35,766,460)
 
 ## Which part types carry the recall risk (estimate)
 - before: ECU MCU R7F7016903AFP-C: 3.38 expected field failures, P(recall) 0.0026
@@ -30,32 +30,32 @@ Every number: estimate (2.5th - 97.5th percentile case). The 2.5th percentile ca
 - after: Current sensor TMCS1101A4UQDRQ1: 1.12 expected field failures, P(recall) 3.1e-07
 
 ## Hotter condition (40-105 C band)
-- COPQ before $53,057,504, after $26,586,263, saving $26,471,241 ($0 - $81,242,755)
+- COPQ before $53,047,183, after $26,584,034, saving $26,463,150 ($0 - $81,196,650)
 
 ## Scenarios (COPQ saving before - after; estimate / 97.5th percentile)
-- 55 C, k = 5, $205/vehicle: $4,909,489 / $9,295,532
-- 55 C, k = 5, $440/vehicle: $10,537,378 / $19,951,057
-- 55 C, k = 5, $850/vehicle: $20,356,248 / $38,541,547
-- 55 C, k = 10, $205/vehicle: $53,350 / $16,086,880
-- 55 C, k = 10, $440/vehicle: $114,445 / $34,527,608
-- 55 C, k = 10, $850/vehicle: $221,036 / $66,700,794
-- 55 C, k = 20, $205/vehicle: $54 / $7,135,938
-- 55 C, k = 20, $440/vehicle: $54 / $15,315,831
-- 55 C, k = 20, $850/vehicle: $54 / $29,587,134
-- 40-105 C band, k = 5, $205/vehicle: $11,793,346 / $22,314,137
-- 40-105 C band, k = 5, $440/vehicle: $25,312,145 / $47,891,619
-- 40-105 C band, k = 5, $850/vehicle: $48,898,135 / $92,516,163
-- 40-105 C band, k = 10, $205/vehicle: $12,333,379 / $37,852,734
-- 40-105 C band, k = 10, $440/vehicle: $26,471,241 / $81,242,755
-- 40-105 C band, k = 10, $850/vehicle: $51,137,298 / $156,944,493
-- 40-105 C band, k = 20, $205/vehicle: $14,206,026 / $15,464,353
-- 40-105 C band, k = 20, $440/vehicle: $30,490,582 / $33,189,645
-- 40-105 C band, k = 20, $850/vehicle: $58,901,934 / $64,114,622
+- 55 C, k = 5, $205/vehicle: $4,909,318 / $9,292,941
+- 55 C, k = 5, $440/vehicle: $10,537,011 / $19,945,495
+- 55 C, k = 5, $850/vehicle: $20,355,538 / $38,530,803
+- 55 C, k = 10, $205/vehicle: $53,348 / $16,083,549
+- 55 C, k = 10, $440/vehicle: $114,441 / $34,520,460
+- 55 C, k = 10, $850/vehicle: $221,029 / $66,686,986
+- 55 C, k = 20, $205/vehicle: $54 / $7,134,654
+- 55 C, k = 20, $440/vehicle: $54 / $15,313,076
+- 55 C, k = 20, $850/vehicle: $54 / $29,581,811
+- 40-105 C band, k = 5, $205/vehicle: $11,790,188 / $22,293,544
+- 40-105 C band, k = 5, $440/vehicle: $25,305,368 / $47,847,420
+- 40-105 C band, k = 5, $850/vehicle: $48,885,044 / $92,430,779
+- 40-105 C band, k = 10, $205/vehicle: $12,329,609 / $37,831,254
+- 40-105 C band, k = 10, $440/vehicle: $26,463,150 / $81,196,650
+- 40-105 C band, k = 10, $850/vehicle: $51,121,667 / $156,855,428
+- 40-105 C band, k = 20, $205/vehicle: $14,202,899 / $15,447,224
+- 40-105 C band, k = 20, $440/vehicle: $30,483,869 / $33,152,881
+- 40-105 C band, k = 20, $850/vehicle: $58,888,965 / $64,043,600
 
 ## What the fix takes
 - Purchase: the after combination is $1,246,000 cheaper to buy than the before combination per fleet, so the change needs no extra purchase money.
 - Most reliable vs cheapest combination that meets the target:
   - estimate: purchase premium $500,000, COPQ avoided $7, net $-499,993; break-even recall cost not reached at any realistic cost
   - lower: purchase premium $500,000, COPQ avoided $0, net $-500,000; break-even recall cost n/a (no recall risk avoided)
-  - upper: purchase premium $500,000, COPQ avoided $47,518, net $-452,482; break-even recall cost $4,633 per vehicle
+  - upper: purchase premium $500,000, COPQ avoided $47,517, net $-452,483; break-even recall cost $4,633 per vehicle
 - Not costed (gaps to name in the report): engineering time to qualify a new supplier, labour and logistics beyond the recall repair figure, brand damage.

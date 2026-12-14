@@ -18,7 +18,7 @@ or build) · **Dropped** (tried and not kept).
 | C1 | Only TI test data is model data; other suppliers are reference only | Done 2026-12-03 | Data, Limitations |
 | C2 | Why RH850 and the ADI parts don't reproduce their published FITs | Done 2026-12-03 | Validation, Limitations |
 | C3 | ADI parts entered as their published FIT (A17b) | Dropped 2026-12-03 | none |
-| C4 | Exponential kept; lognormal and Weibull become a visible model check | Decided 2026-12-03 | Methods, Results |
+| C4 | Exponential kept; lognormal and Weibull become a visible model check | Done 2026-12-07 | Methods, Results |
 | C5 | Hypothetical suppliers: 3 per slot, drawn from a generated population | Done 2026-12-03 | Data, Results |
 | C6 | Grade the simulator against a known truth (done); against a lognormal truth (planned) | Part done 2026-12-03 | Validation |
 | C7 | Remaining model items from the feedback and the new course material | Planned | several |
@@ -92,7 +92,7 @@ The instructor asked "Where's the n? Should reproduce fine?" about the validatio
   - It rested on FITs we could not verify (ADuM141E's source not found; ADuM4135's 11.28 not found).
   - C1 solves the same problem more cleanly. Never committed.
 
-## C4. Life model: exponential kept, lognormal and Weibull as a visible check — Decided
+## C4. Life model: exponential kept, lognormal and Weibull as a visible check — Done
 
 The course material says the lognormal is common for semiconductor failure mechanisms, so we
 reconsidered it.
@@ -124,11 +124,33 @@ reconsidered it.
   - **The lognormal describes one wear-out mechanism.** Field failures in warranty are mostly random
     defects, which is why FIT is reported as a constant rate (JEDEC JESD85).
   - **The lognormal can change the pick for the wrong reason.** It favours long tests on few devices
-    over many devices tested briefly. That is why RH850 moved ahead under it: its test design, not
+    over many devices tested briefly. That is why RH850 moved ahead under it in the rough draft: its test design, not
     better parts.
   - We can't test which model fits: with zero failures no goodness-of-fit test is possible (feedback
     D7 asks us to cite a test; C6 gives evidence instead).
-- **Where:** A1 in the ROADMAP (reconfirmed 2026-12-03). The check is not built yet.
+- **Built (2026-12-07):** `functions/life_check.py` `life_model_check()` runs the same `select()` under the
+  five models and reports, per model, the recommended combination's system FIT (estimate and 95% maximum),
+  how many combinations meet the target, and whether the recommended and most reliable picks match the
+  exponential's (6 tests in `tests/test_life_check.py`). `analysis/final_report/01_results.py` writes
+  `reports/final_report/results/` (table `c4_life_models.csv`, figure `c4_life_models.png`, `key_numbers.md`).
+- **Result** (rerun 2026-12-12 with TI's own prices and the report's cost basis, A28; TI + hypothetical suppliers,
+  4,096 combinations, 55 °C, 2,920 h, target at most 343 FIT):
+
+  | Model | System FIT of the recommended (95% max) | Combinations meeting target | Same supplier as exponential |
+  |---|---|---|---|
+  | Exponential | 31.3 (137) | 1,236 | 6 of 6 slots |
+  | Weibull β 0.8 | 40.2 (176) | 409 | 5 of 6 (gate driver Hyp. A for Hyp. B) |
+  | Lognormal σ 1.5 | 0.043 (0.45) | 4,096 | 5 of 6 (AFE Hyp. B for Hyp. A) |
+  | Weibull β 2.4 | 0.53 (2.3) | 4,096 | 5 of 6 (AFE Hyp. B for Hyp. A) |
+  | Lognormal σ 0.5 | 4 × 10⁻¹⁷ (3 × 10⁻¹⁵) | 4,096 | 5 of 6 (AFE Hyp. B for Hyp. A) |
+
+  The FIT moves by up to 18 orders of magnitude; the pick changes in one slot, always between hypothetical
+  suppliers the tests cannot separate (tier 1, E34), where cost decides: once the model makes failures rare, the
+  expected repair and recall cost vanish and the cheaper part wins. (First run, 2026-12-07, with TI at the slot
+  average price and no recall cost: the same pick under all five.) The most reliable pick changes only under the
+  lognormal σ 0.5: HYP-ISO-C (231 devices at 150 °C, exponential FIT 11.6) moves ahead of the TI ISO7741 (87,285
+  devices, 0.10 FIT), the "wrong reason" above.
+- **Where:** A1 in the ROADMAP (reconfirmed 2026-12-03); final report Sections 3.4 and 4.5, Table 8.
 
 ## C5. Hypothetical suppliers, 3 per slot — Done
 
@@ -169,6 +191,27 @@ reconsidered it.
   - `code/04_make_hypothetical_suppliers.py`, which writes `data/examples/hypothetical_suppliers.csv`,
     `data/examples/ti_and_hypothetical.csv` and `data/reference/hypothetical_truth.csv`;
   - tests in `tests/test_hypothetical.py`.
+
+- **Used in the final report (2026-12-12):** the Results and Financial Impacts move from the rough draft's 16
+  TI / Renesas / ADI combinations to the 4,096 combinations of TI + hypothetical suppliers, with the dashboard's
+  cost basis (A28: $520 per warranty repair and per recalled vehicle; expected recall cost, k = 10 in 100,000
+  vehicles). `analysis/final_report/01_results.py` and `02_financial_impacts.py`; new figures answer the
+  feedback: parts sorted by FIT (A7), a part × supplier heatmap (A6), reliability vs cost of every combination
+  (A12), a ranked sensitivity chart with every combination's range (A4, A5), recall risk with its 2.5th–97.5th
+  band (A9).
+- **Fixed (2026-12-12): TI prices.** The TI rows of `ti_and_hypothetical.csv` and `trade_off_demo.csv` had no
+  price, so the simulator used the Sheet2 slot average (e.g. BQ79656 $15.94 instead of its own $25.82; C2000
+  $15.85 instead of $8.21). `code/04_make_hypothetical_suppliers.py` now writes each TI part's own Sheet2 price
+  (TMCS1101 stays blank: Sheet2 lists none, so the slot average). The hypothetical rows are unchanged. Effect:
+  dashboard example totals $46,308 → $48,380 (TI + hypothetical, recommended now also takes Hyp. B AFE and gate
+  driver) and $60,384 → $53,154 (trade-off demo, same scenario); C4 rerun (below).
+- **What changed after 2026-12-03 (dashboard, 2026-12-04):** the supplier rows themselves (names HYP-<slot>-A/B/C,
+  manufacturer "Hypothetical A/B/C", test data, prices A24) are as generated on 12-03. The dashboard shows a part
+  as "manufacturer [slot]" (one name in two slots is now excluded by the input check); the suppliers are
+  combined into example systems (Small demo: 3 scenarios; TI + hypothetical: 4,096; Trade-off demo: 11 rows,
+  24 scenarios, with battery-side parts powered 5,840 h as an illustrative A29 assumption); a warranty failure
+  costs a $520 repair plus the expected recall cost (A28) instead of the part's unit price. The dashboard
+  examples use 1 part per slot (2,954 of 4,096 meet the target); the report uses the A17 quantities (1,236).
 
 ## C6. Grading against a known truth — part done
 
@@ -338,6 +381,38 @@ wear-out truth.
 - **Where:** `select(..., recall=...)` and `rank_combinations()` in `functions/candidates.py` (opt-in; the CLI
   and the report analyses are unchanged), `system_scenarios()` in `functions/scenarios.py` (on by default);
   5 tests in `tests/test_recall_cost.py`.
+- **Sources for the $520, low/high cases dropped (2026-12-12):**
+  - *Before:* $520 = 1.5 h × $146/h + $300, checked against NADA's $440 and AlixPartners' ~$500 (neither found in
+    a primary source); the final report also ran $110 and $800 per recalled vehicle (ends of assumed ranges, not
+    percentiles). The dashboard labelled the combination intervals "95% CI".
+  - *After:* $520 unchanged, now cited: dealer labour rate $124–$167/h (Reynolds and Reynolds 2025), 0.5–2.9 h
+    per module repair (Toyota NHTSA 17V-658 and 18V-684, Mercedes-Benz 16V-899 dealer letters), and BMW's 2024
+    brake control-unit recall (over 1.5 million vehicles, "a high three-digit million" euros, about €470–670 per
+    vehicle) as the check. The $110 / $800 rows are gone from the final-report financial table; part prices are
+    unchanged (Sheet2, $300 module). The dashboard now calls those intervals "range" (every part at its 2.5th /
+    97.5th percentile at once, wider than a 95% CI of the system); a single part's interval stays a 95% CI.
+  - *Effect:* no number changes (recommended $20.93 M vs cheapest-to-buy $40.16 M per 100,000 vehicles at 55 C).
+  - *Why:* Janset, 2026-12-12: cite real labour and recall costs, preferably from the charter brands.
+  - *Where:* `functions/candidates.py` (comment), `analysis/final_report/02_financial_impacts.py`,
+    `dashboard/web/src/components/Summary.jsx`, `ScenarioTable.jsx`; sources in `reports/final_report/change_notes.md`.
+- **Overlap fix (2026-12-12):**
+  - *Before:* expected recall cost = P × N × C. A vehicle whose part failed in the warranty was paid for twice:
+    once as a warranty repair, again in the recall.
+  - *After:* P × N × (1 − F) × C, with F = 1 − e^(−qλt) the share of vehicles already repaired. Each vehicle is
+    repaired once, so a certain recall costs N × C in all.
+  - *Effect:* very small. At 55 °C with k = 10, the saving vs cheapest-to-buy goes from $19,229,435 to
+    $19,227,749 and the recommendation is the same. For a part that fails in most vehicles the recall part shrinks,
+    but recall + warranty still rises with the failure rate.
+  - *Why:* Janset, 2026-12-12: "fix the small overlap".
+- **One $520 kept, called representative (2026-12-12):**
+  - *Considered:* a repair cost per slot (labour + that slot's module: ECU $972, AFE / isolator $382, temperature
+    sensor $281, gate driver $3,359, current sensor $271). Scratch run at 55 °C, k = 10: recommended gate driver
+    HYP-GDR-B → HYP-GDR-A, saving vs price-only $19.2M → $15.5M, purchase +0.7% → +3.6%.
+  - *Decision:* keep $520 for every slot; the report says it is representative (module list prices $52–$753,
+    inverter $2,965 the exception) and quotes the per-slot check. No code or numbers changed.
+  - *Why:* Janset, 2026-12-12: "keep 520 but say it is representative from what we have found".
+  - *Where:* `select()` in `functions/candidates.py`, `recall_risk()` in `functions/finance.py`; tests in
+    `tests/test_recall_cost.py` (new degenerate case) and `tests/test_recall.py`.
 
 ## C13. Hours powered per part — Done
 
@@ -351,7 +426,7 @@ wear-out truth.
   `functions/input_checks.py` (hours must be positive), `functions/interface.py` (a candidates-file column),
   the dashboard part form; 4 tests in `tests/test_hours_powered.py`.
 
-## C7. Remaining model items — Planned
+## C7. Remaining model items — Done in the report (2026-12-13)
 
 One at a time, after C5. Each answers a feedback item.
 
@@ -370,5 +445,11 @@ One at a time, after C5. Each answers a feedback item.
 | Value vs current practice (A12) | Not shown | Naive datasheet comparison next to our common-basis result | "Compare yours vs what exists now" |
 | Supplier difference test (M2) | Exact two-rate test (E21) | Add the likelihood ratio test from the course | Course method for "are two vendors equivalent?" |
 | More real candidates (M12) | Add other manufacturers' data | Superseded by C5 (hypothetical suppliers) | Non-TI data unreliable (C1) |
+
+**Done 2026-12-13:** A1 (teammate, 3.5); A3 Monte Carlo removed from the report (not used in final results);
+A4, A5, A6, A7, A9, A10, A11 already covered by the final-report figures, equations (9)–(13) and table headers;
+A8 block diagram (new Figure 4, later figures renumbered 5–12); A12 + A13 value paragraph in 1.2 (ADI calculator
+[67], 28 vs 4 engineer-hours, our estimate) and one sentence in 5; M2 likelihood ratio test E40 as a check
+(agrees on 33/36 pairs; the 3 that differ have ≤ 2 failures, so the exact test stays).
 
 The dashboard is on hold until the team discusses it.

@@ -9,7 +9,7 @@ from scipy import stats
 
 from functions.arrhenius import accel_factor
 from functions.significance import (max_demonstrated_temp, max_failure_rate, one_sample_t, proportion_ci,
-                                    target_rate, target_test, two_rate_test)
+                                    target_rate, target_test, two_rate_test, lrt_two_rates)
 
 D55 = 1900 * 1000 * accel_factor(55, 125, 0.7)        # TI C2000 device-hours at 55 C
 
@@ -115,3 +115,17 @@ def test_proportion_ci():
     assert proportion_ci(0, 10)["lower"] == 0.0
     with pytest.raises(ValueError):
         proportion_ci(5, 3)
+
+
+# E40: likelihood ratio test for two Poisson rates (cross-check of E21)
+def test_lrt_two_rates_known_answer():
+    # f1 = 10, f2 = 0 on equal exposure: e = 5 each, G = 2 * 10 * ln 2 = 13.863, p = chi2.sf(13.863, 1)
+    res = lrt_two_rates(10, 1e6, 0, 1e6)
+    assert res["g"] == pytest.approx(20 * np.log(2), rel=1e-12)
+    assert res["p_value"] == pytest.approx(1.966e-4, rel=1e-3)
+
+
+def test_lrt_two_rates_degenerate():
+    assert lrt_two_rates(0, 1e6, 0, 1e9) == {"g": 0.0, "p_value": 1.0}
+    # equal observed rates: no evidence of a difference
+    assert lrt_two_rates(2, 1e6, 4, 2e6)["g"] == pytest.approx(0.0, abs=1e-12)

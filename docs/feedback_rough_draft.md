@@ -107,7 +107,7 @@ the analysis, so they also apply to the website/dashboard; the rest change the r
 
 ## C. SIPOC, process map, VOC tree
 
-- [ ] **C1. SIPOC and process map about the product (p. 7).**
+- [x] **C1. SIPOC and process map about the product (p. 7).**
   - "The process map + SIPOC should be about the product, not the research, i.e. how do EV electronic
     semiconductors get produced and/or used?"
   - "You made a diagram of your research process. Also helpful, but different. Can you amend or add to
@@ -117,9 +117,9 @@ the analysis, so they also apply to the website/dashboard; the rest change the r
       selection → vehicle build → field use → failures, warranty and recall;
     - mark where TASER-EV enters (at selection);
     - keep the research map as a second figure.
-- [ ] **C2. Process map text (p. 6).** "Walk us through it." Describe the steps in order. Delete the
+- [x] **C2. Process map text (p. 6).** "Walk us through it." Describe the steps in order. Delete the
   generic sentence ("The map helps the reader…").
-- [ ] **C3. VOC tree (p. 8).**
+- [x] **C3. VOC tree (p. 8).**
   - "Is there only 1 need?" Add more customer needs.
   - "Three picks; failures, warranty and recall cost per fleet: is that a measure? Unclear." Make every
     measure measurable.

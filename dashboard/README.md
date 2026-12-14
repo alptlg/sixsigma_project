@@ -106,14 +106,14 @@ from `tests/test_dashboard_api.py` and this README's check.
 |---|---|---|---|---|---|
 | Small demo | 6 TI + 2 hypothetical MCUs; AFE and isolator in parallel; gate driver at 85 °C | 3 (3) | Hypothetical B MCU + TI | 0.9999855, 0.9999338 | $62,348 |
 | All TI | one real TI part per slot, 55 °C, series | 1 (1) | all TI | 0.9999814, 0.9999198 | $64,541 |
-| TI + hypothetical suppliers | TI + 3 hypothetical per slot (`data/examples/ti_and_hypothetical.csv`) | 4,096 (2,954) | MCU Hyp. B, isolator Hyp. A, current sensor Hyp. C, rest TI | 0.9999844, 0.9999290 | $46,308 |
-| Trade-off demo | 3 TI + 8 hypothetical rows (`data/examples/trade_off_demo.csv`) | 24 (12) | TI MCU, Hyp. A AFE, TI isolator, Hyp. C temp. sensor, Hyp. B gate driver, Hyp. C current sensor | 0.9999561, 0.9998104 | $60,384 |
+| TI + hypothetical suppliers | TI + 3 hypothetical per slot (`data/examples/ti_and_hypothetical.csv`) | 4,096 (2,954) | MCU Hyp. B, AFE Hyp. B, isolator Hyp. A, gate driver Hyp. B, current sensor Hyp. C, temp. sensor TI | 0.9999641, 0.9998414 | $48,380 |
+| Trade-off demo | 3 TI + 8 hypothetical rows (`data/examples/trade_off_demo.csv`) | 24 (12) | TI MCU, Hyp. A AFE, TI isolator, Hyp. C temp. sensor, Hyp. B gate driver, Hyp. C current sensor | 0.9999561, 0.9998104 | $53,154 |
 | Input-check demo | real report rows, TI + Renesas + ADI (`data/examples/input_check_demo.csv`) | 4 (0) | none meets the target | – | – |
 
 **How the total cost is calculated** (per N = 1,000 vehicles, over the warranty t_w = the mission hours):
 
 - Total cost = parts + repairs + recall risk.
-- Parts = N × Σ q_i × unit price_i. The unit price is the Sheet2 price (A14).
+- Parts = N × Σ q_i × unit price_i. The unit price is the part's Sheet2 price, or the slot's Sheet2 average where Sheet2 lists none (A14). The TI rows of the example files carry their own Sheet2 price (until 2026-12-12 they were blank and got the slot average).
 - Repairs = Σ N × q_i × (1 − e^(−λ_i t_w)) × $520. That is the expected warranty failures × one field repair (A28).
 - Recall risk = Σ_i P(recall of part i) × N × $520.
   - P(recall of part i) = P(Poisson(μ_i) ≥ 10), with μ_i = 100,000 × (1 − e^(−q_i λ_i t_w)).

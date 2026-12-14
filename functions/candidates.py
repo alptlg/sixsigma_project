@@ -52,8 +52,13 @@ DEFAULT_MISSION_HOURS = DEFAULT_WARRANTY_HOURS   # A7: 8 years x 1 powered-on h/
 AEC_LOT_DEVICE_HOURS = 77 * 1000.0   # one AEC-Q100 HTOL lot: 77 devices x 1,000 h; smaller tests are flagged
 DEFAULT_FLEET = 1000            # A14: warranty exposure is reported per 1,000 vehicles unless a fleet is given
 # A28: cost of one field repair of an electronics module, built like a dealer claim: 1.5 h labour x $146/h
-# (2025 dealer effective labour rate) + a $300 replacement module = $519, rounded to $520 (docs/report_draft_notes.md,
-# "For the final report"; agrees with NADA's $440 and AlixPartners' ~$500 averages). [ASSUMPTION]
+# + a $300 replacement module = $519, rounded to $520 (docs/report_draft_notes.md, "For the final report").
+# Sources: 2025 dealer effective labour rate $124-$167/h (Reynolds and Reynolds, Fixed Operations Golden Metrics
+# 2025); 0.5-2.9 h per module repair in the charter brands' recall letters (Toyota NHTSA 17V-658 and 18V-684,
+# Mercedes-Benz 16V-899); check: BMW's 2024 brake control-unit recall, over 1.5 million vehicles for "a high
+# three-digit million" euros, about EUR 470-670 per vehicle (BMW Group, 10 Sept 2024). Representative of the modules: Toyota list
+# prices $52-$753 for the smaller modules, inverter assembly $2,965 the exception (team decision 2026-12-12:
+# one cost for every slot, not a cost per slot). [ASSUMPTION, sourced]
 REPAIR_COST_USD = 520.0
 # A18-A19: recall model. A recall campaign is per part type and is triggered once that part's field failures in one
 # model year's fleet (100,000 vehicles) reach k = 10; every vehicle of the fleet is then repaired at REPAIR_COST_USD.
@@ -440,9 +445,12 @@ def select(candidates, condition, mission_hours=DEFAULT_MISSION_HOURS, target_r=
             fails = fleet_size * q * unreliability(lv, t_w)                     # E12, q parts per vehicle
             recall_cost = 0.0
             if recall is not None:                                              # E30-E31, A18-A19
-                mu = recall["model_year_fleet"] * unreliability(q * lv, t_w)
+                f_veh = float(unreliability(q * lv, t_w))                      # share of vehicles with this part failed
+                mu = recall["model_year_fleet"] * f_veh
                 p_recall = float(recall_probability(mu, recall["k"]))
-                recall_cost = p_recall * fleet_size * recall["cost_per_vehicle"]
+                # E31: a vehicle is repaired once. Vehicles already repaired under warranty (share f_veh) are not
+                # repaired again in the recall, so the recall covers the other (1 - f_veh) (overlap fix, 2026-12-12)
+                recall_cost = p_recall * fleet_size * (1 - f_veh) * recall["cost_per_vehicle"]
                 row.update({f"recall_field_failures_{case}": float(mu), f"recall_probability_{case}": p_recall,
                             f"recall_cost_{case}": recall_cost})
             row.update({f"fit_{case}": lc * 1e9,                                # E5

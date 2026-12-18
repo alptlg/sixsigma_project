@@ -389,10 +389,14 @@ button.fig-card.stale { opacity: 0.55; }
 .steps li::before { content: counter(step); position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 22px; height: 22px;
   border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px var(--glass-rim), var(--shadow-sm); color: var(--text); font: 500 12.5px/1 var(--f-num); }
 .steps strong { color: var(--text); font-weight: 600; }
-.team { list-style: none; margin: 0 0 8px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
-.team li { display: flex; align-items: center; gap: 12px; }
-.team li > span { display: flex; flex-direction: column; font-size: 15px; line-height: 1.35; }
-.team img { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; flex: none; box-shadow: 0 0 0 2px #fff, var(--shadow-sm); }
+/* "Who we are": a larger card, larger photos and names (2026-12-18) */
+.about section.who { padding: 26px 30px; }
+.about section.who h3 { font-size: 20px; margin-bottom: 18px; }
+.team { list-style: none; margin: 0 0 14px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 22px; }
+.team li { display: flex; align-items: center; gap: 20px; }
+.team li > span { display: flex; flex-direction: column; font-size: 16.5px; line-height: 1.4; gap: 2px; }
+.team li > span strong { font-size: 20px; font-weight: 600; color: var(--text); }
+.team img { width: 100px; height: 100px; border-radius: 50%; object-fit: cover; flex: none; box-shadow: 0 0 0 3px #fff, var(--shadow-sm); }
 
 /* motion: results settle in one after another; the About page fades up */
 .results > .panel { animation: rise 420ms var(--ease-out) both; }

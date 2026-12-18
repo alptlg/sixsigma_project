@@ -55,12 +55,12 @@ export default function About() {
         </ol>
       </section>
 
-      <section aria-labelledby="team">
+      <section className="who" aria-labelledby="team">
         <h3 id="team">Who we are</h3>
         <ul className="team">
           {TEAM.map((m) => (
             <li key={m.name}>
-              <img src={`${import.meta.env.BASE_URL}team/${m.photo}`} alt={m.name} width="64" height="64" loading="lazy" />
+              <img src={`${import.meta.env.BASE_URL}team/${m.photo}`} alt={m.name} width="100" height="100" loading="lazy" />
               <span><strong>{m.name}</strong><span className="dim">{m.field}, {m.program}</span></span>
             </li>
           ))}

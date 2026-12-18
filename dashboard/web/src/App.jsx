@@ -11,8 +11,9 @@ import ScenarioTable from './components/ScenarioTable.jsx'
 import Figures from './components/Figures.jsx'
 import Export from './components/Export.jsx'
 
-// light only (2026-12-13): the figures are drawn in the light theme
+// the server draws the figures on a light surface in either page theme (2026-12-13), so they are always asked for as 'light'
 const THEME = 'light'
+const THEME_KEY = 'taser-ev-theme'
 const SERVER_FAULT = 'server-fault'
 
 export default function App() {
@@ -28,6 +29,11 @@ export default function App() {
   const [examples, setExamples] = useState([])
   const [tab, setTab] = useState('simulator')
   const [exporting, setExporting] = useState(false)
+  const [theme, setTheme] = useState(() => localStorage.getItem(THEME_KEY) ?? 'light')
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme
+    localStorage.setItem(THEME_KEY, theme)
+  }, [theme])
 
   const loadLibrary = () => getLibrary().then((l) => { setLibrary(l); setApiError(null) }).catch((e) => setApiError(e.message))
   useEffect(() => { loadLibrary() }, [])
@@ -116,6 +122,8 @@ export default function App() {
           </label>
           <button type="button" onClick={() => setExporting(true)} disabled={!shown || MOCK}
             title={shown ? 'Download the results as Excel or PDF' : 'Add parts first'}>Export</button>
+          <button type="button" className="theme" aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
+            onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? '☀ Light' : '☾ Dark'}</button>
           <button type="button" className="clear" onClick={() => { dispatch({ type: 'clear' }); setTab('simulator') }}
             disabled={!state.parts.length && !state.draft.slot}>Clear</button>
         </div>

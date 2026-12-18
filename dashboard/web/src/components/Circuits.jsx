@@ -10,7 +10,7 @@ import { fmtInt, fmtInterval, fmtNum, fmtR } from '../lib/format.js'
 // focus a block for its card. prefers-reduced-motion: no pulse, no moving dots (styles.css).
 const SHORT = { 'ECU MCU': 'ECU MCU', 'BMS AFE': 'BMS AFE', 'Digital isolator': 'Isolator',
   'Temperature sensor': 'Temp. sensor', 'Gate driver': 'Gate driver', 'Current sensor': 'Current sensor' }
-const W = 136
+const W = 150
 const H = 60
 const GAP = 34
 const VGAP = 14

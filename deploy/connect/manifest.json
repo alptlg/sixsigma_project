@@ -49,14 +49,17 @@
     "dashboard/api/serialize.py": {
       "checksum": "f9dab987bdcb0b846ccaab9c96ee09c6"
     },
-    "dashboard/web/dist/assets/index-B5tj1MQu.css": {
-      "checksum": "70eb5bcd734103c921b3457219b8e724"
+    "dashboard/web/dist/assets/EVCar-CF63w0Nq.js": {
+      "checksum": "989af7591dbd2e2597e919c1fbcbcec4"
     },
-    "dashboard/web/dist/assets/index-E43ORlOd.js": {
-      "checksum": "97a5efd0329339e76a1fd922d7178922"
+    "dashboard/web/dist/assets/index-Bu2jKXzm.css": {
+      "checksum": "9c29ff76f9804469bbb66fb502716a41"
+    },
+    "dashboard/web/dist/assets/index-CuXo1OIY.js": {
+      "checksum": "20d53df0818bca9f7cfcd2158c06877a"
     },
     "dashboard/web/dist/index.html": {
-      "checksum": "05cf5148d82628fc39919264f9674c8f"
+      "checksum": "88457bb0f49d72130502e7f834ed94dc"
     },
     "dashboard/web/dist/team/alpomer-tolga-aksit.jpg": {
       "checksum": "2912f04d76887e5e66a4de3d7b8f00e1"

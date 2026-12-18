@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useReducer, useRef, useState } from 'react'
 import { API_COMMAND, MOCK, evaluate, figures as getFigures, getExamples, getLibrary, preview as getPreview } from './api.js'
 import { evaluateRequest, initialState, reducer } from './state.js'
 import SystemPanel from './components/SystemPanel.jsx'
@@ -10,7 +10,7 @@ import Circuits from './components/Circuits.jsx'
 import ScenarioTable from './components/ScenarioTable.jsx'
 import Figures from './components/Figures.jsx'
 import Export from './components/Export.jsx'
-import EVCar from './components/EVCar.jsx'
+const EVCar = lazy(() => import('./components/EVCar.jsx'))  // three.js loads only when the home page shows the car
 
 // the server draws the figures on a light surface in either page theme (2026-12-13), so they are always asked for as 'light'
 const THEME = 'light'
@@ -158,7 +158,7 @@ export default function App() {
                 ))}
               </div>
             </div>
-            <EVCar />
+            <Suspense fallback={null}><EVCar /></Suspense>
             </>
           ) : (
             <>

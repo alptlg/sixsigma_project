@@ -76,7 +76,8 @@ def recall_probability(mu, k):
 # recall_risk(): E30-E31 for one combination at one case. Recalls are per part type (one campaign per
 # defective component), so each slot s of the combination gets its own expected field failures
 #   mu_s = N * (1 - exp(-q_s * lambda_s * t_w)),   P_s = P(Poisson(mu_s) >= k)
-# and the expected recall cost is  sum_s P_s * N * C_recall  (every vehicle of the fleet is recalled).
+# and the expected recall cost is  sum_s P_s * N * (1 - F_s) * C_recall, F_s = 1 - exp(-q_s lambda_s t_w): every
+# vehicle is recalled, but a vehicle already repaired under warranty is not repaired twice (2026-12-12).
 # P(at least one recall) = 1 - prod_s (1 - P_s) (independent part types, A4).
 # Returns the per-slot mu and P plus the combination totals.
 def recall_risk(sel, parts, k, cost_per_vehicle, fleet_size, case="estimate", warranty_hours=None):
@@ -89,10 +90,11 @@ def recall_risk(sel, parts, k, cost_per_vehicle, fleet_size, case="estimate", wa
     rows, p_none, cost = [], 1.0, 0.0
     for p in parts:
         q = int(info.loc[p, "qty_per_vehicle"]) if "qty_per_vehicle" in info else 1
-        mu = float(fleet_size * unreliability(q * sel.lam[p][case], t_w))
+        f_veh = float(unreliability(q * sel.lam[p][case], t_w))     # share of vehicles with this part failed
+        mu = fleet_size * f_veh
         pr = float(recall_probability(mu, k))
         rows.append({"part": p, "slot": str(info.loc[p, "slot"]), "expected_failures": mu, "p_recall": pr})
         p_none *= 1 - pr
-        cost += pr * fleet_size * cost_per_vehicle
+        cost += pr * fleet_size * (1 - f_veh) * cost_per_vehicle   # vehicles repaired under warranty are not repaired again
     return {"parts": rows, "p_any_recall": 1 - p_none, "expected_recall_cost": cost,
             "expected_field_failures": sum(r["expected_failures"] for r in rows)}

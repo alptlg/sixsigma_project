@@ -31,7 +31,11 @@ def ti_rows(lib):
     rows = []
     for slot in SLOTS:
         c = library_candidate(TI_PARTS[slot], lib)
-        rows.append({**c, "ea_ev": 0.7, "source": "parameter_table.xlsx (raw HTOL data, real TI part)"})
+        # the part's own Sheet2 price (A14); blank only where Sheet2 lists none (TMCS1101), then select() uses
+        # the slot average. Fixed 2026-12-12: before, every TI row was blank and got the slot average.
+        price = lib.set_index("part").loc[TI_PARTS[slot], "unit_price_usd"]
+        rows.append({**c, "ea_ev": 0.7, "source": "parameter_table.xlsx (raw HTOL data, real TI part)",
+                     "unit_price_usd": float(price) if pd.notna(price) else None})
     return pd.DataFrame(rows)
 
 

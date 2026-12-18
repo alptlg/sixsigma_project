@@ -61,3 +61,19 @@ export function figures(request, theme) {
   if (MOCK) return Promise.resolve(theme === 'light' ? figuresLight : figuresDark)
   return call('/api/figures', { ...request, theme })
 }
+
+// exportFile(): the results as an Excel workbook or a PDF with the ticked sections (POST /api/export);
+// returns {blob, name} for the page to download
+export async function exportFile(request, format, sections) {
+  if (MOCK) throw new Error('export needs the simulator API (not available in mock mode)')
+  const res = await fetch(url('/api/export'), {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...request, format, sections }),
+  })
+  if (!res.ok) {
+    let detail = `${res.status} ${res.statusText}`
+    try { const j = await res.json(); if (j.detail) detail = typeof j.detail === 'string' ? j.detail : JSON.stringify(j.detail) } catch { /* not JSON */ }
+    throw new Error(detail)
+  }
+  const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? `taser-ev-results.${format}`
+  return { blob: await res.blob(), name }
+}

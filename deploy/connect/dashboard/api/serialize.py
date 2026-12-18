@@ -4,6 +4,7 @@
 # The same shapes are saved as the front end's mock data in phase 2 (make_mock.py) and served by the API
 # in phase 3, so the page never changes when the mocks are swapped for the API.
 
+import json
 import math
 from pathlib import Path
 
@@ -21,6 +22,13 @@ PREFILL_PART = {"ECU MCU": "F280049CPZQR", "BMS AFE": "BQ79656PAPRQ1", "Digital 
                 "Current sensor": "TMCS1101A4UQDRQ1"}
 MAX_TABLE_ROWS = 200           # scenario rows sent to the table (6 slots x 4 suppliers = 4,096 scenarios)
 DEFAULT_OP_TEMP_C = 55          # the baseline operating temperature (CLAUDE.md method item 6)
+# Display names for the hypothetical suppliers (looks only; the files keep "Hypothetical A/B/C"). Invented names,
+# not real companies; the final report (3.2) states the mapping.
+DISPLAY_NAMES = {"Hypothetical A": "Veltrix Micro", "Hypothetical B": "Norvane Devices", "Hypothetical C": "Quillon Semi"}
+# A17 [ASSUMPTION, team 2026-11-17]: parts per vehicle per slot (400 V pack, one inverter), the final report's
+# case study (analysis/final_report/case_study.py QTY), so the TI + example suppliers set gives the report's numbers.
+REPORT_QTY = {"ECU MCU": 1, "BMS AFE": 6, "Digital isolator": 2, "Temperature sensor": 2, "Gate driver": 6,
+              "Current sensor": 3}
 
 # Knob ranges (dashboard/design.md Section 4). log: the knob turns on a log scale.
 KNOBS = {
@@ -80,7 +88,7 @@ def library_payload():
 
 
 # --- Example systems (PRD F15, GET /api/examples) ---------------------------------------------------------
-# Built from the team's own files; every made-up supplier is labelled as generated in its source file.
+# Built from the team's own files; every hypothetical supplier is labelled as such in its source file.
 EXAMPLES_DIR = Path(__file__).resolve().parents[2] / "data" / "examples"
 PART_KEYS = ("slot", "manufacturer", "op_temp_c", "test_temp_c", "test_hours", "sample_size", "failures",
              "ea_ev", "unit_price_usd", "qty_per_vehicle", "hours_powered", "fit", "mttf_hours", "ref_temp_c", "conf_level", "basis")
@@ -88,7 +96,7 @@ PART_KEYS = ("slot", "manufacturer", "op_temp_c", "test_temp_c", "test_hours", "
 
 def example_system(library):
     """The small demo: the six real TI parts at their prefill values (55 C), the gate driver at 85 C (it sits
-    on the inverter), plus two example MCU suppliers (made-up names, generated, not real data); the AFE
+    on the inverter), plus two hypothetical MCU suppliers (HYPOTHETICAL, generated, not real data); the AFE
     and the digital isolator wired in parallel. 3 MCUs x 1 x ... = 3 scenarios."""
     parts = []
     for s in library["slots"]:
@@ -101,15 +109,15 @@ def example_system(library):
     return parts, {"BMS AFE": "parallel", "Digital isolator": "parallel"}
 
 
-def _csv_parts(d, prices=None):
+def _csv_parts(d, prices=None, qty=None):
     """Rows of a candidates file as dashboard parts: the supplier is the manufacturer, operating temperature
     55 C (the baseline), quantity 1. A blank stays blank (never read as 0, A25): it is left out and the input
     check reports it. A blank price is filled with the slot's Sheet2 price (A14), as the prefill does."""
     prices = load_prices() if prices is None else prices
     out = []
     for _, r in d.iterrows():
-        op = r["op_temp_c"] if "op_temp_c" in r.index and pd.notna(r["op_temp_c"]) else DEFAULT_OP_TEMP_C
-        p = {"slot": r["slot"], "manufacturer": r["supplier"], "op_temp_c": op, "qty_per_vehicle": 1}
+        p = {"slot": r["slot"], "manufacturer": DISPLAY_NAMES.get(r["supplier"], r["supplier"]),
+             "op_temp_c": DEFAULT_OP_TEMP_C, "qty_per_vehicle": (qty or {}).get(r["slot"], 1)}
         for k in PART_KEYS:
             if k in r.index and k not in p and pd.notna(r[k]):
                 p[k] = r[k]
@@ -127,24 +135,22 @@ def examples_payload(library=None):
     small, small_arr = example_system(library)
     all_ti = [{"slot": s["slot"], **{k: v for k, v in s["prefill"].items() if k in PART_KEYS}}
               for s in library["slots"]]
-    mixed = _csv_parts(pd.read_csv(EXAMPLES_DIR / "ti_and_hypothetical.csv"))
+    mixed = _csv_parts(pd.read_csv(EXAMPLES_DIR / "ti_and_hypothetical.csv"), qty=REPORT_QTY)
     demo = _csv_parts(pd.read_csv(EXAMPLES_DIR / "input_check_demo.csv"))
     trade = _csv_parts(pd.read_csv(EXAMPLES_DIR / "trade_off_demo.csv"))
-    zero_fail, tied, premium, hot, act_e = (pd.read_csv(EXAMPLES_DIR / f) for f in (
-        "zero_failures_demo.csv", "tied_demo.csv", "premium_vs_budget_demo.csv", "hot_climate_demo.csv",
-        "activation_energy_demo.csv"))
     ex = [
         {"id": "small", "title": "Small demo",
-         "description": "The six real TI parts, the gate driver at 85 °C, two example MCU suppliers; "
+         "description": "The six real TI parts, the gate driver at 85 °C, two example MCU suppliers (made-up names); "
                         "the AFE and the isolator in parallel.", "parts": small, "arrangement": small_arr},
         {"id": "all_ti", "title": "All TI",
          "description": "One real TI part per slot at 55 °C, all in series: the model's real data (A20).",
          "parts": all_ti, "arrangement": {}},
-        {"id": "ti_hyp", "title": "TI + example suppliers",
-         "description": "The real TI part plus three example suppliers per slot (made-up company names, generated, not real data).",
-         "parts": mixed, "arrangement": {}},
+        {"id": "ti_hyp", "title": "TI + example suppliers (the report's case)",
+         "description": "The real TI part plus three example suppliers per slot (made-up names, generated data, "
+                        "not real reports), with the report's parts per vehicle (A17): the final report's case study "
+                        "at 55 °C.", "parts": mixed, "arrangement": {}},
         {"id": "trade_off", "title": "Trade-off demo",
-         "description": "24 scenarios from the TI + example rows (data/examples/trade_off_demo.csv), picked so every "
+         "description": "24 scenarios from the TI + hypothetical rows (data/examples/trade_off_demo.csv), picked so every "
                         "figure is readable: some scenarios meet the target, some miss it, and a weak gate driver "
                         "makes a recall likely. The battery-side parts are powered 5,840 h (illustrative: also while "
                         "charging, A29).", "parts": trade, "arrangement": {}},
@@ -153,34 +159,9 @@ def examples_payload(library=None):
                         "have a blank in their test data, so their published value is used; four are flagged where "
                         "the test data and the published FIT disagree more than 2x.",
          "parts": demo, "arrangement": {}},
-        # Science demos: one ECU MCU slot each, made-up company names, generated data (not real)
-        {"id": "zero_failures", "title": "Zero failures, small vs large test",
-         "description": "Four example suppliers, every test with 0 failures; only the number of devices tested "
-                        "differs (30 to 1,900). The estimates all look excellent, but the 95% bound only clears "
-                        "the target once the test is big enough.", "parts": _csv_parts(zero_fail), "arrangement": {}},
-        {"id": "tied", "title": "Tied despite different counts",
-         "description": "Three example suppliers with 0, 2 and 12 failures in 1,900 devices each. The exact test "
-                        "cannot separate 0 from 2 (tied), so the recommendation is the cheaper of the two, not "
-                        "the one with the lower estimate. 12 failures is significantly worse and carries a "
-                        "recall risk.", "parts": _csv_parts(tied), "arrangement": {}},
-        {"id": "premium", "title": "Premium vs budget",
-         "description": "A premium supplier with 0 failures in 1,900 devices against a mid-range and a budget "
-                        "supplier. The budget part is cheapest per unit but misses the target and carries a "
-                        "recall risk, so its total cost per 1,000 vehicles is far higher than the premium "
-                        "part's.",
-         "parts": _csv_parts(premium), "arrangement": {}},
-        {"id": "hot_climate", "title": "Same part, five climates",
-         "description": "One example part with identical test data, used at 35, 55, 85, 105 and 125 °C. Arrhenius "
-                        "acceleration shrinks as the use temperature rises, so the same part passes the target "
-                        "in a cool car and fails in a hot engine bay. The page takes one operating temperature "
-                        "per part, so a duty cycle is shown as separate rows.",
-         "parts": _csv_parts(hot), "arrangement": {}},
-        {"id": "activation_energy", "title": "Activation energy sensitivity",
-         "description": "One example part, identical test data, assumed activation energy 0.5, 0.7 and 0.9 eV. "
-                        "At 0.5 eV the part misses the target; at 0.7 and 0.9 it meets it. The verdict rests on "
-                        "an assumption, which is why 0.5 and 0.9 eV are sensitivity rows in the method.",
-         "parts": _csv_parts(act_e), "arrangement": {}},
     ]
+    # teaching examples (made-up suppliers and data, data/examples/teaching_examples.json): one idea each
+    ex += json.loads((EXAMPLES_DIR / "teaching_examples.json").read_text(encoding="utf-8"))["examples"]
     return clean({"examples": [{**e, "system": system} for e in ex]})
 
 
@@ -207,7 +188,7 @@ def _records(df, cols):
 
 
 def evaluate_payload(parts, mission_hours=DEFAULT_MISSION_HOURS, target_r=DEFAULT_TARGET_R, arrangement=None,
-                     fleet_size=1000, replacement_cost=None):
+                     fleet_size=1000, replacement_cost=None, max_rows=MAX_TABLE_ROWS):
     """POST /api/evaluate: everything after a submit. If no part is usable, returns the input check's report
     and the reason instead of results (A25: every problem is shown at once)."""
     try:
@@ -225,8 +206,10 @@ def evaluate_payload(parts, mission_hours=DEFAULT_MISSION_HOURS, target_r=DEFAUL
     slots_used = [s for s in SLOTS if s in sc.columns]
     # the table gets the first MAX_TABLE_ROWS scenarios in the dashboard's order (recommended, then meeting
     # the target by cost); the counts cover all of them
-    scenarios = _records(sc.head(MAX_TABLE_ROWS), SCENARIO_COLUMNS)
-    for rec, (_, row) in zip(scenarios, sc.head(MAX_TABLE_ROWS).iterrows()):
+    # (the export asks for every scenario: max_rows=None)
+    shown = sc if max_rows is None else sc.head(max_rows)
+    scenarios = _records(shown, SCENARIO_COLUMNS)
+    for rec, (_, row) in zip(scenarios, shown.iterrows()):
         rec["parts"] = {s: row[s] for s in slots_used}
     # R over hours for the top 3 scenarios (figure b in phase 5), 0 to 2 x mission
     t = np.linspace(0, 2 * mission_hours, 41)
@@ -258,7 +241,7 @@ SHORT_SLOT = {"ECU MCU": "MCU", "BMS AFE": "AFE", "Digital isolator": "Isolator"
 
 
 def short_maker(m):
-    """A supplier name short enough for a heatmap cell: "Veltrix Micro" -> "VM", "Texas Instruments" -> "TI"."""
+    """A supplier name short enough for a heatmap cell: "Hypothetical A" -> "Hyp. A", "Texas Instruments" -> "TI"."""
     words = str(m).split()
     if len(str(m)) <= 10:
         return str(m)

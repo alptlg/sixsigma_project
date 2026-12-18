@@ -53,3 +53,8 @@ class PreviewRequest(BaseModel):
 
 class FiguresRequest(EvaluateRequest):
     theme: Literal["dark", "light"] = "dark"
+
+
+class ExportRequest(EvaluateRequest):
+    format: Literal["xlsx", "pdf"] = "xlsx"
+    sections: list[Literal["recommendation", "circuits", "scenarios", "figures"]] = Field(..., min_length=1)

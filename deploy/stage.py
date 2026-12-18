@@ -29,6 +29,7 @@ SOURCES = [
     ("data", "components.csv"),
     ("data", "prices.csv"),
     ("data/examples", "*.csv"),
+    ("data/examples", "*.json"),
     ("data/reference", "published_fit.csv"),
 ]
 TEXT = {".py", ".csv", ".html", ".js", ".css", ".svg", ".json", ".txt", ".map"}
@@ -45,6 +46,8 @@ patsy==1.0.3
 matplotlib==3.11.2
 mizani==0.14.6
 plotnine==0.15.9
+openpyxl==3.1.5
+reportlab==5.1.3
 """
 
 

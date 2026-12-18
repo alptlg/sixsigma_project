@@ -30,7 +30,8 @@ def test_repair_cost_is_the_built_up_dealer_claim():
 def test_known_answer_by_hand():
     # Known answer: WEAK at its test temperature, lambda = 6 / 77,000 per h. Field failures in a model year of
     # 100,000 vehicles over 2,920 h: mu = 1e5 (1 - exp(-lambda t)); P(recall) = P(Poisson(mu) >= 10);
-    # recall cost per 1,000 vehicles = P x 1,000 x $520. Warranty: 1,000 (1 - exp(-lambda t)) x $520.
+    # Warranty: 1,000 (1 - exp(-lambda t)) x $520. Recall cost per 1,000 vehicles = P x 1,000 x (1 - F) x $520: the
+    # vehicles already repaired under warranty (share F) are not repaired again (overlap fix, 2026-12-12).
     sel = select([WEAK], None, mission_hours=T, replacement_cost=520.0, recall=RECALL)
     row = sel.candidates.iloc[0]
     lam = 6 / 77_000
@@ -40,9 +41,22 @@ def test_known_answer_by_hand():
     assert row["recall_field_failures_estimate"] == pytest.approx(mu, rel=1e-12)
     assert row["recall_probability_estimate"] == pytest.approx(p, rel=1e-12)
     assert p == pytest.approx(1.0, abs=1e-12)                       # thousands of failures: a recall is certain
-    assert row["recall_cost_estimate"] == pytest.approx(p * 1000 * 520, rel=1e-12)
+    assert row["recall_cost_estimate"] == pytest.approx(p * 1000 * (1 - f) * 520, rel=1e-12)
     assert row["warranty_cost_estimate"] == pytest.approx(1000 * f * 520, rel=1e-12)
-    assert row["total_cost_estimate"] == pytest.approx(1000 * 5.0 + 1000 * f * 520 + p * 1000 * 520, rel=1e-12)
+    assert row["total_cost_estimate"] == pytest.approx(1000 * 5.0 + 1000 * f * 520 + p * 1000 * (1 - f) * 520,
+                                                       rel=1e-12)
+    # a certain recall (P = 1, one part per vehicle): every vehicle is repaired exactly once, 1,000 x $520
+    assert row["warranty_cost_estimate"] + row["recall_cost_estimate"] == pytest.approx(1000 * 520, rel=1e-12)
+
+
+def test_no_repair_twice_degenerate():
+    # Degenerate case: a part so weak that every vehicle has failed within the warranty (F = 1). The warranty
+    # repairs every vehicle, so a recall (certain) adds nothing: recall cost 0, warranty + recall = N x $520
+    awful = {**WEAK, "name": "AWFUL", "sample_size": 7, "test_hours": 10, "failures": 6}   # 6 / 70 per h
+    row = select([awful], None, mission_hours=T, replacement_cost=520.0, recall=RECALL).candidates.iloc[0]
+    assert row["recall_probability_estimate"] == pytest.approx(1.0)
+    assert row["recall_cost_estimate"] == pytest.approx(0.0, abs=1e-6)
+    assert row["warranty_cost_estimate"] == pytest.approx(1000 * 520, rel=1e-9)
 
 
 def test_scenario_recall_cost_matches_finance_recall_risk():
@@ -55,7 +69,8 @@ def test_scenario_recall_cost_matches_finance_recall_risk():
         assert combo[f"recall_cost_{case}"] == pytest.approx(rr["expected_recall_cost"] * 1000 / 100_000, rel=1e-10)
         assert combo[f"p_any_recall_{case}"] == pytest.approx(rr["p_any_recall"], rel=1e-10)
         assert combo[f"expected_recalls_{case}"] == pytest.approx(sum(x["p_recall"] for x in rr["parts"]), rel=1e-10)
-        assert combo[f"expected_recalls_{case}"] == pytest.approx(combo[f"recall_cost_{case}"] / (1000 * 520), rel=1e-10)
+        # the recall skips vehicles already repaired under warranty, so it costs at most expected recalls x N x C
+        assert combo[f"recall_cost_{case}"] <= combo[f"expected_recalls_{case}"] * 1000 * 520 * (1 + 1e-12)
         assert combo[f"total_cost_{case}"] == pytest.approx(
             combo["purchase_cost"] + combo[f"warranty_cost_{case}"] + combo[f"recall_cost_{case}"], rel=1e-12)
 

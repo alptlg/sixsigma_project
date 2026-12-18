@@ -9,7 +9,7 @@ from mizani.breaks import breaks_extended
 import pandas as pd
 from plotnine import (aes, annotate, coord_flip, element_blank, element_line, element_rect, element_text,
                       geom_abline, geom_col, geom_hline, geom_line, geom_linerange, geom_point,
-                      geom_pointrange, geom_ribbon, geom_step, geom_text, geom_tile, ggplot, guide_colorbar, guide_legend, guides, labs,
+                      geom_pointrange, geom_ribbon, geom_segment, geom_step, geom_text, geom_vline, geom_tile, ggplot, guide_colorbar, guide_legend, guides, labs,
                       facet_wrap, position_dodge, scale_color_manual, scale_fill_manual, scale_shape_manual,
                       scale_color_identity, scale_fill_gradient, scale_size_manual, scale_x_continuous, scale_x_discrete, scale_x_log10, scale_y_continuous, scale_y_log10, theme, theme_classic)
 
@@ -323,6 +323,521 @@ def rd_fin1_recall(curve, path, k, fleet):
                 subtitle=f"{fleet:,} vehicles, 2,920 h; recall at {k} field failures of one part type\n"
                          "Solid: estimate; dashed: every part at its 97.5th percentile failure rate")
          + theme_taser(8, 5, "y"))
+    return save(p, path)
+
+
+# --- Final report (analysis/final_report/) ----------------------------------------------------------------
+
+def fr_fig_life_models(check, path, target_fit):
+    """C4 (A16, E24-E26): system FIT of the recommended combination under each life model, estimate (dot) to
+    95% maximum (|), with the target line; each row says whether the pick matches the exponential's and how
+    many combinations meet the target. Takes the table from functions.life_check.life_model_check()."""
+    d = check.dropna(subset=["system_fit_estimate"]).copy()
+    d["model"] = pd.Categorical(d["model"], categories=list(d["model"])[::-1], ordered=True)
+    d["label"] = [f"same supplier in {k} of {ns} slots  |  {m:,} of {n:,} combinations meet the target"
+                  for k, ns, m, n in zip(d["slots_same_recommended"], d["n_slots"], d["n_meeting_target"],
+                                         d["n_combinations"])]
+    x0 = 10 ** np.floor(np.log10(d["system_fit_estimate"].min()) - 3)
+    p = (ggplot(d, aes(y="model"))
+         + geom_segment(aes(x="system_fit_estimate", xend="system_fit_95_max", yend="model"), color=BLUE, size=1)
+         + geom_point(aes(x="system_fit_estimate"), color=BLUE, size=3)
+         + geom_point(aes(x="system_fit_95_max"), color=BLUE, shape="|", size=6)
+         + geom_vline(xintercept=target_fit, linetype="dashed", color=ORANGE)
+         + annotate("text", x=target_fit / 1.5, y=len(d) + 0.35, label=f"target: at most {target_fit:.0f} FIT",
+                    ha="right", size=7, color=ORANGE)
+         + geom_text(aes(x=x0, label="label"), ha="left", va="bottom", nudge_y=0.18, size=7, color=INK_2)
+         + scale_x_log10(limits=(x0, 1e4), labels=lambda v: [f"{x:,.0f}" if x >= 1 else f"{x:.0e}" for x in v])
+         + labs(x="System FIT of the recommended combination (log scale): estimate (dot) to 95% maximum (|)", y="",
+                title="Same test data, five life models: the FIT moves by orders of magnitude, the pick hardly does",
+                subtitle="Recommended combination under each model; TI + hypothetical suppliers; shapes from SEMATECH (2000)")
+         + theme_taser(8.5, 4.2, "x"))
+    return save(p, path)
+
+
+# fr_fig_block_diagram(): A8 feedback, reliability block diagram of one vehicle (E8, A10): the six slots in series,
+# slot i holding q_i parts in series, so lambda_sys = sum q_i * lambda_i. qty: {slot: q} in SLOTS order.
+def fr_fig_block_diagram(qty, path):
+    from plotnine import arrow, geom_rect
+    names = {"ECU MCU": "ECU\nMCU", "BMS AFE": "BMS\nAFE", "Digital isolator": "Digital\nisolator",
+             "Temperature sensor": "Temp.\nsensor", "Gate driver": "Gate\ndriver", "Current sensor": "Current\nsensor"}
+    slots = [s for s in SLOTS if s in qty]
+    b = pd.DataFrame({"x": range(len(slots)), "label": [names[s] for s in slots],
+                      "q": [f"q = {qty[s]}" for s in slots]})
+    w, h = 0.4, 0.32
+    links = pd.DataFrame({"x": [-0.9] + list(b["x"] + w), "xend": list(b["x"] - w) + [len(slots) - 1 + 0.9]})
+    p = (ggplot()
+         + geom_segment(links, aes(x="x", xend="xend", y=0, yend=0), color=INK_2, size=0.6,
+                        arrow=arrow(length=0.08, type="closed"))
+         + geom_rect(b, aes(xmin=b["x"] - w, xmax=b["x"] + w, ymin=-h, ymax=h), fill="#e8f0fb", color=BLUE, size=0.7)
+         + geom_text(b, aes(x="x", y=0.06, label="label"), size=8, color=INK, fontweight="bold")
+         + geom_text(b, aes(x="x", y=-0.2, label="q"), size=7.5, color=INK_2)
+         + annotate("text", x=-0.95, y=0.12, label="Vehicle\nworking", size=7.5, color=INK_2, ha="right")
+         + annotate("text", x=len(slots) - 1 + 0.95, y=0.12, label="Mission\ncompleted", size=7.5, color=INK_2, ha="left")
+         + scale_x_continuous(limits=(-1.6, len(slots) - 1 + 1.6))
+         + scale_y_continuous(limits=(-0.5, 0.5))
+         + labs(title="One vehicle is a series system: any part that fails ends the mission",
+                subtitle="q = parts per vehicle, in series; system failure rate = sum of q x part failure rate. "
+                         "A slot the user marks parallel joins one parallel branch.",
+                x="", y="")
+         + theme_taser(width=9, height=2.6, grid="none")
+         + theme(axis_line=element_blank(), axis_ticks=element_blank(), axis_text=element_blank()))
+    return save(p, path)
+
+
+# --- Final report diagrams (C1-C3 feedback): SIPOC, process maps, VOC tree -------------------------
+# Drawn in the style of the team's earlier diagrams (coloured SIPOC circles and columns, black flowchart,
+# three-column VOC tree). Coordinates are in inches of the saved figure. Each shape: kind ('rect', 'round',
+# 'ellipse', 'diamond', 'chevron', 'circle'), centre x, y, width w, height h, fill, edge, text.
+DG = {"gray": ("#f5f5f5", "#666666"), "blue": ("#dae8fc", "#6c8ebf"), "green": ("#d5e8d4", "#82b366"),
+      "orange": ("#ffe6cc", "#d79b00"), "yellow": ("#fff2cc", "#d6b656"), "red": ("#f8cecc", "#b85450"),
+      "purple": ("#e1d5e7", "#9673a6"), "white": ("#ffffff", "#000000"), "lane": ("#f7f7f7", "#9e9e9e"),
+      "voc": ("#cce5ff", "#6c8ebf")}
+
+
+def _dg_poly(kind, x, y, w, h, r=0.12):
+    a, b = w / 2, h / 2
+    if kind in ("ellipse", "circle"):
+        t = np.linspace(0, 2 * np.pi, 120)
+        return x + a * np.cos(t), y + b * np.sin(t)
+    if kind == "diamond":
+        return np.array([x, x + a, x, x - a]), np.array([y + b, y, y - b, y])
+    if kind == "chevron":
+        k = min(0.22, a / 3)
+        return (np.array([x - a, x + a - k, x + a, x + a - k, x - a, x - a + k]),
+                np.array([y + b, y + b, y, y - b, y - b, y]))
+    if kind == "round":
+        r = min(r, a, b)
+        xs, ys = [], []
+        for cx, cy, t0 in ((x + a - r, y + b - r, 0), (x - a + r, y + b - r, 90), (x - a + r, y - b + r, 180),
+                           (x + a - r, y - b + r, 270)):
+            t = np.radians(np.linspace(t0, t0 + 90, 12))
+            xs += list(cx + r * np.cos(t)); ys += list(cy + r * np.sin(t))
+        return np.array(xs), np.array(ys)
+    return np.array([x - a, x + a, x + a, x - a]), np.array([y - b, y - b, y + b, y + b])
+
+
+def _dg_wrap(text, width):
+    import textwrap
+    return "\n".join("\n".join(textwrap.wrap(par, width)) if par else "" for par in text.split("\n"))
+
+
+def _dg_draw(shapes, arrows, W, H, path, texts=()):
+    """shapes: dicts (kind, x, y, w, h, color, text, size, bold, wrap, dashed); arrows: dicts (pts, color,
+    label, lx, ly, head); texts: dicts (x, y, label, size, bold, ha). Saves a W x H inch PNG."""
+    from plotnine import arrow, coord_fixed, geom_path, geom_polygon, theme_void
+    p = ggplot()
+    for i, s in enumerate(shapes):
+        fill, edge = DG[s.get("color", "white")]
+        xs, ys = _dg_poly(s["kind"], s["x"], s["y"], s["w"], s["h"], s.get("r", 0.12))
+        d = pd.DataFrame({"x": xs, "y": ys})
+        p += geom_polygon(d, aes("x", "y"), fill=fill, color=edge, size=s.get("lw", 0.6),
+                          linetype="dashed" if s.get("dashed") else "solid")
+    for a in arrows:
+        pts, col = a["pts"], a.get("color", "#000000")
+        if len(pts) > 2:
+            p += geom_path(pd.DataFrame(pts[:-1], columns=["x", "y"]), aes("x", "y"), color=col, size=0.6)
+        (x0, y0), (x1, y1) = pts[-2], pts[-1]
+        p += geom_segment(pd.DataFrame({"x": [x0], "y": [y0], "xend": [x1], "yend": [y1]}),
+                          aes(x="x", y="y", xend="xend", yend="yend"), color=col, size=0.6,
+                          arrow=arrow(length=0.06, type="closed") if a.get("head", True) else None)
+        if a.get("label"):
+            p += annotate("text", x=a["lx"], y=a["ly"], label=a["label"], size=8.5, color=INK)
+    for s in shapes:
+        if s.get("text"):
+            p += annotate("text", x=s["x"] + s.get("dx", 0), y=s["y"] + s.get("dy", 0),
+                          label=_dg_wrap(s["text"], s.get("wrap", 30)), size=s.get("size", 8.5),
+                          fontweight="bold" if s.get("bold") else "normal", color=INK,
+                          ha=s.get("ha", "center"), va=s.get("va", "center"))
+    for t in texts:
+        p += annotate("text", x=t["x"], y=t["y"], label=t["label"], size=t.get("size", 9),
+                      fontweight="bold" if t.get("bold") else "normal", color=t.get("color", INK),
+                      ha=t.get("ha", "center"), va="center", angle=t.get("angle", 0))
+    p += coord_fixed(xlim=(0, W), ylim=(0, H), expand=False)
+    p += theme_void()
+    p += theme(figure_size=(W, H), dpi=200, plot_background=element_rect(fill="white", color="white"))
+    return save(p, path)
+
+
+# fr_fig_sipoc(): C1 feedback, SIPOC of the product: how an EV semiconductor is qualified, selected and used,
+# with TASER-EV at the selection step. Content only, no results numbers.
+def fr_fig_sipoc(path):
+    W, H = 14.5, 9.2
+    heads = [("SUPPLIER", "gray", "circle"), ("INPUT", "blue", "circle"), ("Process\nRequirements", "green", "round"),
+             ("PROCESS", "orange", "circle"), ("OUTPUT", "yellow", "circle"),
+             ("Customer\nRequirements", "red", "round"), ("CUSTOMER", "purple", "circle")]
+    body = ["Semiconductor manufacturers (Texas Instruments; hypothetical suppliers A, B, C)\n\n"
+            "Qualification test labs and standards (AEC-Q100, JEDEC)\n\nDistributors for unit prices (Mouser, DigiKey)",
+            "HTOL test results (temperature, hours, sample size, failures)\n\nUnit price, parts per vehicle, series or parallel\n\n"
+            "Operating temperature or band, hours powered, warranty mission, reliability target",
+            "Every part qualified by a stress test\n\nFailure rates from the raw test data, on one common basis\n\n"
+            "Same method for every supplier\n\nEvery entry checked before use",
+            "See High Level Process Below",
+            "Selected supplier combination\n\nPart and system reliability with 95% bounds\n\n"
+            "Vehicles in service; expected warranty failures, recall chance and total cost",
+            "R(mission) ≥ target with 95% confidence\n\nA supplier called better only when the test data show it\n\n"
+            "Lowest total cost: parts, warranty and recall",
+            "Reliability / quality engineers\n\nPurchasing (supplier selection)\n\nWarranty and service (dealers)\n\nVehicle owners"]
+    xs = [1.05 + i * 2.06 for i in range(7)]
+    shapes, arrows = [], []
+    for x, (lab, col, kind), txt in zip(xs, heads, body):
+        shapes.append(dict(kind=kind, x=x, y=7.55, w=1.45 if kind == "circle" else 1.7, h=1.45 if kind == "circle" else 1.25,
+                           color=col, text=lab, size=10.5, wrap=40, r=0.12))
+        shapes.append(dict(kind="rect", x=x, y=4.65, w=1.78, h=4.1, color=col, text=txt, size=9, wrap=21))
+    for a, b in zip(xs[:-1], xs[1:]):
+        arrows.append(dict(pts=[(a + 0.86 if a in (xs[2], xs[5]) else a + 0.73, 7.55),
+                                (b - 0.86 if b in (xs[2], xs[5]) else b - 0.73, 7.55)], color="#b20000"))
+    arrows.append(dict(pts=[(xs[3], 2.6), (xs[3], 2.3)], color="#b20000"))
+    arrows.append(dict(pts=[(0.25, 1.95), (0.25, 2.2), (W - 0.25, 2.2), (W - 0.25, 1.95)], color="#b20000", head=False))
+    steps = [("Supplier runs the HTOL qualification test and publishes the report", "blue"),
+             ("OEM shortlists candidate parts for each slot", "green"),
+             ("TASER-EV puts the candidates on one basis and recommends a combination", "orange"),
+             ("Parts are built into ECU, BMS and inverter modules", "yellow"),
+             ("Vehicles are driven and charged in the field", "red"),
+             ("Failures lead to warranty repairs, or a recall", "purple")]
+    cw = (W - 0.4) / 6
+    for i, (t, col) in enumerate(steps):
+        shapes.append(dict(kind="chevron", x=0.2 + cw * (i + 0.5), y=1.05, w=cw - 0.08, h=1.35, color=col,
+                           text=t, size=9, wrap=19))
+    texts = [dict(x=W / 2, y=8.85, label="SIPOC Diagram: How EV Electronic Semiconductors Are Qualified, Selected and Used",
+                  size=15, bold=True)]
+    return _dg_draw(shapes, arrows, W, H, path, texts)
+
+
+def _dg_flow_arrow(a, b, label=None, side=None):
+    """Straight vertical arrow from the bottom of shape a to the top of shape b."""
+    return dict(pts=[(a["x"], a["y"] - a["h"] / 2), (b["x"], b["y"] + b["h"] / 2)], label=label,
+                lx=a["x"] + 0.28, ly=a["y"] - a["h"] / 2 - 0.15)
+
+
+# fr_fig_process_map(): C1-C2 feedback, process map of the product: supplier qualification, OEM selection
+# (with the TASER-EV steps), vehicle build and field use, with the failure, warranty and recall loop.
+def fr_fig_process_map(path):
+    W, cx, bw, gap, lane_gap = 10.0, 5.4, 4.4, 0.36, 0.3
+    steps = [("Supplier", [("start", "ellipse", 0.5, "New EV electronic part"),
+                           ("htol", "round", 0.8, "Qualification stress test (HTOL, AEC-Q100): n devices for t hours at "
+                                                  "the test temperature; count the failures"),
+                           ("report", "round", 0.55, "Publish the reliability report: test data and FIT")]),
+             ("OEM", [("needs", "round", 0.8, "Define the vehicle's needs: slots, parts per vehicle, operating temperature, "
+                                              "hours powered, warranty mission and target"),
+                      ("short", "round", 0.65, "Shortlist candidate parts for each slot, with their test data and price")]),
+             ("TASER-EV simulator", [("usable", "diamond", 1.0, "Entry usable?"),
+                                     ("rate", "round", 0.65, "Arrhenius acceleration to the use temperature; failure rate "
+                                                             "with its 95% interval"),
+                                     ("sys", "round", 0.65, "System failure rate: parts per vehicle, series or parallel, "
+                                                            "hours powered"),
+                                     ("meet", "diamond", 1.2, "95% lower bound on R(mission) ≥ target?"),
+                                     ("pick", "round", 0.8, "Keep the combinations no other is significantly better than; "
+                                                            "choose the cheapest; warranty and recall cost")]),
+             ("OEM", [("build", "round", 0.55, "Source the parts; build modules and vehicles")]),
+             ("Field", [("use", "round", 0.55, "Vehicles in use: driving and charging"),
+                        ("fail", "diamond", 1.1, "Part fails during the mission?"),
+                        ("warr", "round", 0.6, "Warranty repair; widespread failures lead to a recall")])]
+    S, lanes, y = {}, [], -1.0
+    for lane, items in steps:
+        top = y + 0.3
+        for key, kind, h, text in items:
+            w = {"ellipse": 3.0, "diamond": 3.2}.get(kind, bw)
+            S[key] = dict(kind=kind, x=cx, y=y - h / 2, w=w, h=h, text=text, color="white", size=9,
+                          wrap=22 if kind == "diamond" else 54)
+            y -= h + gap
+        lanes.append((lane, top, y + gap - 0.22))
+        y -= lane_gap
+    H = -y + 0.2
+    for s_ in S.values():
+        s_["y"] += H
+    lanes = [(n, t + H, b + H) for n, t, b in lanes]
+    S["excl"] = dict(kind="round", x=2.3, y=S["usable"]["y"], w=2.3, h=0.85, color="white", size=9, wrap=28,
+                     text="Exclude it with the reason, or flag it as reported differently")
+    S["none"] = dict(kind="round", x=2.3, y=S["meet"]["y"], w=2.3, h=1.0, color="white", size=9, wrap=28,
+                     text="No combination meets it: ask for more test data, a cooler location or another part")
+    S["ok"] = dict(kind="ellipse", x=8.45, y=S["fail"]["y"], w=2.0, h=0.55, color="white", size=9, text="Mission completed")
+    L, R = 0.75, W - 0.75
+    shapes = [dict(kind="rect", x=(L + R) / 2, y=(t + b) / 2, w=R - L, h=t - b, color="lane", lw=0.5, dashed=True)
+              for _, t, b in lanes]
+    texts = [dict(x=0.45, y=(t + b) / 2, label=n, size=10, bold=True, angle=90, color=INK_2) for n, t, b in lanes]
+    shapes += list(S.values())
+    order = ["start", "htol", "report", "needs", "short", "usable", "rate", "sys", "meet", "pick", "build", "use", "fail", "warr"]
+    labels = {"usable": "Yes", "meet": "Yes", "fail": "Yes"}
+    arrows = [_dg_flow_arrow(S[a], S[b], labels.get(a)) for a, b in zip(order[:-1], order[1:])]
+    u, e, m, n, f, o, sh = S["usable"], S["excl"], S["meet"], S["none"], S["fail"], S["ok"], S["short"]
+    side = lambda d, r: dict(pts=[(d["x"] - d["w"] / 2, d["y"]), (r["x"] + r["w"] / 2, r["y"])], label="No",
+                             lx=(d["x"] - d["w"] / 2 + r["x"] + r["w"] / 2) / 2, ly=d["y"] + 0.15)
+    arrows += [side(u, e), side(m, n),
+               dict(pts=[(n["x"] - n["w"] / 2, n["y"]), (0.95, n["y"]), (0.95, sh["y"]), (sh["x"] - bw / 2, sh["y"])]),
+               dict(pts=[(f["x"] + f["w"] / 2, f["y"]), (o["x"] - o["w"] / 2, o["y"])], label="No",
+                    lx=(f["x"] + f["w"] / 2 + o["x"] - o["w"] / 2) / 2, ly=f["y"] + 0.15)]
+    w_, ht = S["warr"], S["htol"]
+    arrows.append(dict(pts=[(w_["x"] + bw / 2, w_["y"]), (W - 0.45, w_["y"]), (W - 0.45, ht["y"]),
+                            (ht["x"] + bw / 2, ht["y"])]))
+    texts.append(dict(x=W - 0.3, y=(w_["y"] + ht["y"]) / 2, label="Field returns go back to the supplier and the OEM",
+                      size=9, angle=90))
+    texts.append(dict(x=W / 2, y=H - 0.3, label="Process Map: From Supplier Qualification to the Vehicle in the Field",
+                      size=13, bold=True))
+    return _dg_draw(shapes, arrows, W, H, path, texts)
+
+
+# fr_fig_research_map(): the earlier research process map (Appendix), brought up to the current model:
+# input check (A25), better-or-tied (A23, E34-E35), series/parallel slots (A27), hours powered (A29, E39).
+def fr_fig_research_map(path):
+    W, cx, bw, gap = 10.0, 6.2, 5.0, 0.4
+    seq = [("start", "ellipse", 0.55, "Candidate components for each slot"),
+           ("enter", "round", 0.95, "Enter each candidate: HTOL test data (T, t, n, f) or published FIT / MTTF, unit price, "
+                                    "parts per vehicle, series or parallel, hours powered"),
+           ("usable", "diamond", 1.25, "Entry complete? (a blank is never read as 0)"),
+           ("agree", "diamond", 1.25, "Test data and published value within 2×?"),
+           ("arr", "diamond", 1.25, "Can thermal aging be modeled with Arrhenius?"),
+           ("cond", "round", 0.7, "User enters the operating temperature or band and the mission hours"),
+           ("af", "round", 0.7, "Acceleration factor AF = exp[(Ea/k)(1/T_use − 1/T_test)] and equivalent device-hours D = n·t·AF"),
+           ("lam", "round", 0.7, "Failure rate λ = f/D (0.693/D if f = 0), its 2.5th–97.5th percentile and 95% maximum (chi-square)"),
+           ("sys", "round", 0.95, "Combine one part per slot: λ_sys = Σ q·λ·(hours powered / mission), with a parallel branch "
+                                  "where marked; check the 95% lower bound on R(mission) ≥ target"),
+           ("tie", "round", 0.95, "Better or tied: exact two-rate test on failures (p < 0.05); recommend the cheapest "
+                                  "combination that meets the target among those no other beats"),
+           ("cost", "round", 0.7, "Warranty failures, recall chance and total cost per 1,000 vehicles"),
+           ("sens", "round", 0.7, "Sensitivity (temperature, Ea, mission, quantities, life models); assumptions and limitations"),
+           ("end", "ellipse", 0.55, "Supplier recommendation")]
+    S, y = {}, -0.9
+    for key, kind, h, text in seq:
+        w = {"ellipse": 3.6, "diamond": 3.0}.get(kind, bw)
+        S[key] = dict(kind=kind, x=cx, y=y - h / 2, w=w, h=h, text=text, color="white", size=9,
+                      wrap=20 if kind == "diamond" else 56)
+        y -= h + (0.75 if kind == "diamond" else gap)
+    H = -y + 0.3
+    for s_ in S.values():
+        s_["y"] += H
+    side = dict(kind="round", x=1.75, w=2.9, h=0.8, color="white", size=9, wrap=30)
+    S["excl"] = dict(side, y=S["usable"]["y"], text="Exclude with the reason; the other entries still run")
+    S["excl2"] = dict(kind="ellipse", x=1.75, y=S["usable"]["y"] - 0.85, w=1.8, h=0.45, color="white", size=9, text="Excluded")
+    S["flag"] = dict(side, y=S["agree"]["y"], text="Flag as reported differently; use the test data")
+    S["sep"] = dict(side, y=S["arr"]["y"], text="Flag for a separate model (thermal cycling, vibration, humidity)")
+    S["sep2"] = dict(kind="ellipse", x=1.75, y=S["arr"]["y"] - 0.85, w=2.7, h=0.45, color="white", size=9,
+                     text="Separate treatment required")
+    order = [k for k, *_ in seq]
+    labels = {"usable": "Yes", "agree": "Yes", "arr": "Yes"}
+    arrows = [_dg_flow_arrow(S[a], S[b], labels.get(a)) for a, b in zip(order[:-1], order[1:])]
+    for d_, r_ in (("usable", "excl"), ("agree", "flag"), ("arr", "sep")):
+        d, r = S[d_], S[r_]
+        arrows.append(dict(pts=[(d["x"] - d["w"] / 2, d["y"]), (r["x"] + r["w"] / 2, r["y"])], label="No",
+                           lx=(d["x"] - d["w"] / 2 + r["x"] + r["w"] / 2) / 2, ly=d["y"] + 0.15))
+    ag, ar = S["agree"], S["arr"]
+    join = (ag["y"] - ag["h"] / 2 + ar["y"] + ar["h"] / 2) / 2
+    arrows += [_dg_flow_arrow(S["excl"], S["excl2"]), _dg_flow_arrow(S["sep"], S["sep2"]),
+               dict(pts=[(1.75, S["flag"]["y"] - 0.4), (1.75, join), (cx, join)], head=False)]
+    texts = [dict(x=W / 2, y=H - 0.4, label="Research Process Map: How TASER-EV Turns Test Reports into a Recommendation",
+                  size=12.5, bold=True)]
+    return _dg_draw(list(S.values()), arrows, W, H, path, texts)
+
+
+# fr_fig_voc(): C3 feedback, VOC tree: several customer needs, each with a requirement and a measure that can
+# be counted. Measures are named, not filled with results.
+def fr_fig_voc(path):
+    W, H = 11.0, 13.1
+    needs = ["Accurate and comparable reliability estimates", "Reliable EV electronic systems",
+             "Fair comparison of suppliers", "Cost-effective component and supplier selection",
+             "Efficient reliability evaluation", "Results the engineer can trust"]
+    reqs = [["Estimate component reliability under user-defined operating conditions",
+             "Put reports tested under different conditions on one basis"],
+            ["Evaluate the combined system reliability against the target"],
+            ["Call a supplier more reliable only when the test data show it"],
+            ["Compare supplier combinations on reliability and cost together"],
+            ["Compare many candidates and combinations quickly"],
+            ["Check every entry and validate the method against known answers"]]
+    meas = ["Component FIT at the use temperature, with its 95% interval",
+            "95% lower bound on system R(mission) against the target; system FIT and its 95% maximum",
+            "p-value of the exact two-rate test on failures (better only if p < 0.05)",
+            "Expected warranty failures per 1,000 vehicles; chance of at least one recall (%); total cost per 1,000 vehicles ($)",
+            "Engineer-hours per evaluation; combinations evaluated per run",
+            "Calculated vs. published FIT ratio; share of 95% intervals that cover the true rate (%); entries excluded or flagged"]
+    top, rowh = 10.2, 1.62
+    shapes, arrows = [], []
+    colx, colw = [1.65, 5.35, 9.2], [2.75, 3.9, 3.2]
+    for x, w in zip(colx, colw):
+        shapes.append(dict(kind="round", x=x, y=top - 3 * rowh + rowh / 2 + 0.02, w=w + 0.3, h=6 * rowh + 0.35, color="voc", r=0.35))
+    texts = [dict(x=x, y=11.65, label=l, size=13) for x, l in zip(colx, ["Customer\nNeed", "Customer\nRequirement", "Performance\nStandard"])]
+    for i in range(6):
+        y = top - i * rowh
+        shapes.append(dict(kind="round", x=colx[0], y=y, w=colw[0] - 0.25, h=rowh - 0.25, color="white", text=needs[i], size=9.5, wrap=24, r=0.2))
+        rs = reqs[i]; hh = (rowh - 0.25) / len(rs)
+        ry = [y + (rowh - 0.25) / 2 - hh * (j + 0.5) for j in range(len(rs))]
+        for j, (r_, yy) in enumerate(zip(rs, ry)):
+            shapes.append(dict(kind="round", x=colx[1], y=yy, w=colw[1] - 0.25, h=hh - 0.08, color="white", text=r_, size=9.5, wrap=36, r=0.2))
+            arrows.append(dict(pts=[(colx[0] + (colw[0] - 0.25) / 2, y), (colx[1] - (colw[1] - 0.25) / 2, yy)], color="#2e7d32"))
+            arrows.append(dict(pts=[(colx[1] + (colw[1] - 0.25) / 2, yy), (colx[2] - (colw[2] - 0.25) / 2, y)], color="#b20000"))
+        shapes.append(dict(kind="round", x=colx[2], y=y - 0.12, w=colw[2] - 0.25, h=rowh - 0.25, color="white", text=meas[i], size=9, wrap=32, r=0.2))
+        texts.append(dict(x=colx[2], y=y + (rowh - 0.25) / 2 - 0.2, label="MEASURE", size=9.5, bold=True))
+    texts += [dict(x=W / 2, y=12.75, label="Voice of the Customer Tree", size=18, bold=True),
+              dict(x=W / 2, y=12.35, label="for TASER-EV", size=12, bold=True),
+              dict(x=W / 2, y=0.55, label="Customer: reliability/quality engineer who has to choose EV electronic components", size=11.5)]
+    return _dg_draw(shapes, arrows, W, H, path, texts)
+
+
+KIND_COLORS = {"Texas Instruments": BLUE, "Hypothetical": ORANGE}
+
+
+def fr_fig_parts(t, path, floor=1e-3):
+    """F1 (feedback A7): every candidate at 55 C, sorted by FIT within its slot, TI vs hypothetical; estimate,
+    2.5th-97.5th percentile and the 95% maximum. A lower bound of 0 (zero failures) is drawn at the edge."""
+    d = t.assign(label=t["slot"] + ": " + t["part"], lower_plot=t["fit_lower"].clip(lower=floor))
+    d = slot_order(d, "label", "fit_estimate", ascending=False)
+    p = (ggplot(d, aes(x="label", color="kind"))
+         + geom_linerange(aes(ymin="lower_plot", ymax="fit_upper"), size=1.1)
+         + geom_point(aes(y="fit_estimate"), size=2.6)
+         + geom_point(aes(y="fit_95_max"), shape="|", size=5)
+         + coord_flip() + scale_y_log10(labels=lambda v: [f"{x:g}" for x in v])
+         + scale_color_manual(values=KIND_COLORS, limits=list(KIND_COLORS))
+         + labs(x="", y="FIT per part at 55 C (log scale): estimate (dot), 2.5th-97.5th percentile (line), 95% maximum (|)",
+                title="Within each slot the intervals overlap: the tests cannot rank the suppliers",
+                subtitle="24 candidates sorted by estimated FIT within each slot\nLines reaching the left edge had zero failures "
+                         "(lower bound 0)")
+         + theme_taser(8.5, 7, "x"))
+    return save(p, path)
+
+
+def fr_fig_heatmap(h, path):
+    """F3 (feedback A6): one cell per part, its slot by its supplier; colour and label = the share of the
+    combinations that use that part and meet the target (95% confidence)."""
+    d = h.copy()
+    d["slot"] = pd.Categorical(d["slot"], categories=SLOTS[::-1], ordered=True)
+    d["letter"] = pd.Categorical(d["letter"], categories=["TI", "A", "B", "C"], ordered=True)
+    d["pct"] = 100 * d["share_meeting_target"]
+    d["text"] = [f"{v:.0f}%" for v in d["pct"]]
+    d["ink"] = np.where(d["pct"] > 55, "#ffffff", INK)
+    p = (ggplot(d, aes(x="letter", y="slot", fill="pct"))
+         + geom_tile(color=SURFACE, size=1.5)
+         + geom_text(aes(label="text", color="ink"), size=9)
+         + scale_color_identity()
+         + scale_fill_gradient(low="#fdf1e4", high="#b4470e", limits=(0, 100), name="% meeting target")
+         + labs(x="Supplier (TI = the real TI part; A, B, C = hypothetical)", y="",
+                title="Which parts sink a vehicle system",
+                subtitle="Each cell: of the 1,024 combinations using this part,\nthe % whose system meets R >= 0.999 with 95% confidence")
+         + theme_taser(7.5, 4.6, "none") + theme(legend_position="right", legend_title=element_text(size=8)))
+    return save(p, path)
+
+
+PICK_NAMES = {"recommended": "Recommended", "lowest_estimate": "Lowest estimate",
+              "price_only": "Cheapest to buy", "least_reliable": "Least reliable"}
+
+
+def fr_fig_cloud(c, path, target_fit):
+    """F4 (feedback A12): every combination's total cost per 1,000 vehicles against its 95% maximum system FIT
+    (the number the target is checked on); the named picks labelled."""
+    d = c.assign(status=np.where(c["meets_target"], "meets the target", "misses the target"))
+    named = d[d["pick"] != ""].assign(name=lambda x: x["pick"].map(PICK_NAMES))
+    p = (ggplot(d, aes(x="system_fit_95_max", y="total_cost"))
+         + geom_point(aes(color="status"), alpha=0.35, size=1.2)
+         + geom_vline(xintercept=target_fit, linetype="dashed", color=INK_2)
+         + annotate("text", x=target_fit * 1.08, y=d["total_cost"].max(), label=f"target: {target_fit:.0f} FIT",
+                    ha="left", va="top", size=7, color=INK_2)
+         + geom_point(named, shape="*", size=6, color=INK)
+         + geom_text(named[named["pick"] != "least_reliable"], aes(label="name"), ha="left", nudge_x=0.04, size=7, color=INK)
+         + geom_text(named[named["pick"] == "least_reliable"], aes(label="name"), ha="right", nudge_x=-0.04, size=7, color=INK)
+         + scale_x_log10() + scale_y_log10(labels=lambda v: [f"${x / 1000:,.0f}k" for x in v])
+         + scale_color_manual(values={"meets the target": BLUE, "misses the target": ORANGE})
+         + labs(x="System FIT, 95% maximum (log scale)", y="Total cost per 1,000 vehicles (log scale)",
+                title="Every combination: the recommended one is cheap and inside the target",
+                subtitle="Total = parts + $520 per warranty repair + expected recall cost; 4,096 combinations")
+         + theme_taser(8.5, 5.4, "both"))
+    return save(p, path)
+
+
+def fr_fig_temperature(sw, path, target_fit):
+    """F5: system FIT vs operating temperature: estimate (line), 2.5th-97.5th percentile (band, lower edge
+    clipped where it is 0), 95% maximum (dashed) against the target."""
+    order = list(dict.fromkeys(sw["system"]))
+    d = sw.assign(lo=sw["fit_lower"].clip(lower=sw["fit_estimate"].min() / 10))
+    p = (ggplot(d, aes(x="temperature_c", color="system", fill="system"))
+         + geom_ribbon(aes(ymin="lo", ymax="fit_upper"), alpha=0.15, color="none")
+         + geom_line(aes(y="fit_estimate"), size=1.1)
+         + geom_line(aes(y="fit_95_max"), linetype="dashed", size=0.7)
+         + geom_hline(yintercept=target_fit, color=INK)
+         + annotate("text", x=d["temperature_c"].min(), y=target_fit * 1.4, label=f"target: at most {target_fit:.0f} FIT",
+                    ha="left", size=7, color=INK)
+         + scale_y_log10(breaks=[1, 10, 100, 1000, 10000, 100000], labels=lambda v: [f"{x:,.0f}" for x in v])
+         + scale_color_manual(values=[BLUE, ORANGE], limits=order)
+         + scale_fill_manual(values=[BLUE, ORANGE], limits=order)
+         + labs(x="Operating temperature (C)", y="System FIT (log scale)",
+                title="Temperature: how hot each system can run and still meet the target",
+                subtitle="Solid: estimate; band: 2.5th-97.5th percentile; dashed: 95% maximum, which must stay under the line")
+         + theme_taser(8, 5, "y"))
+    return save(p, path)
+
+
+def fr_fig_sensitivity(sens, path, floor=1e-3):
+    """F6 (feedback A4, A5): the recommended combination under each setting, as a share of the largest system FIT
+    the target allows (100% = on the target), ranked by how far it moves from the baseline; the grey bar is the
+    range of all 4,096 combinations under that setting."""
+    d = sens.copy()
+    d["lo"] = (100 * d["all_min_share"]).clip(lower=100 * floor)
+    d["hi"] = 100 * d["all_max_share"]
+    d["rec"] = (100 * d["recommended_share_of_target"]).clip(lower=100 * floor)
+    # rank the input settings by effect (top = largest); the baseline and the two percentile rows (statistical
+    # uncertainty, not a setting) sit at the bottom, apart
+    stat = d[d["group"] == "statistical uncertainty"]
+    inputs = d[~d["group"].isin(["statistical uncertainty", "baseline"])].sort_values("effect")
+    order = list(stat["setting"]) + list(d.loc[d["group"] == "baseline", "setting"]) + list(inputs["setting"])
+    d["setting"] = pd.Categorical(d["setting"], categories=order, ordered=True)
+    base = float(100 * sens.iloc[0]["recommended_share_of_target"])
+    p = (ggplot(d, aes(y="setting"))
+         + geom_segment(aes(x="lo", xend="hi", yend="setting"), color=GRID, size=5)
+         + geom_vline(xintercept=base, linetype="dashed", color=INK_2)
+         + geom_vline(xintercept=100, color=ORANGE)
+         + annotate("text", x=105, y=0.6, label="target", ha="left", va="bottom", size=7, color=ORANGE)
+         + geom_point(aes(x="rec"), color=BLUE, size=3)
+         + scale_x_log10(labels=lambda v: [f"{x:g}%" for x in v])
+         + labs(x="System FIT as % of the most the target allows (log): recommended (dot), all 4,096 (grey)", y="",
+                title="What moves the answer most: operating temperature",
+                subtitle="One setting changed at a time, largest effect at the top; dashed: baseline.\n"
+                         "Bottom two rows: the tests' own uncertainty (a 0 is drawn at the left edge)")
+         + theme_taser(9, 5.4, "x"))
+    return save(p, path)
+
+
+def fr_fin_costs(base, path, fleet):
+    """Financial F1 (feedback A10): where the money goes for each choice, one model year: purchase, warranty
+    repairs and expected recall cost (stacked, estimate), with the total's 2.5th-97.5th percentile as a bar."""
+    est = base[base["case"] == "estimate"]
+    order = list(dict.fromkeys(est["label"]))
+    parts = {"purchase": "Parts", "warranty_repairs": "Warranty repairs", "expected_recall_cost": "Expected recall cost"}
+    d = est.melt(id_vars=["label"], value_vars=list(parts), var_name="item", value_name="usd")
+    d["item"] = pd.Categorical(d["item"].map(parts), categories=list(parts.values())[::-1], ordered=True)
+    d["label"] = pd.Categorical(d["label"], categories=order[::-1], ordered=True)
+    d["musd"] = d["usd"] / 1e6
+    rng = base.pivot_table(index="label", columns="case", values="total").reset_index()
+    rng["label"] = pd.Categorical(rng["label"], categories=order[::-1], ordered=True)
+    for c in ("lower", "upper", "estimate"):
+        rng[c] = rng[c] / 1e6
+    p = (ggplot(d, aes(x="label", y="musd", fill="item"))
+         + geom_col(width=0.6)
+         + geom_linerange(rng, aes(x="label", ymin="lower", ymax="upper"), inherit_aes=False, color=INK, size=0.8)
+         + coord_flip()
+         + scale_fill_manual(values={"Parts": GRID, "Warranty repairs": BLUE, "Expected recall cost": ORANGE},
+                             limits=list(parts.values()))
+         + labs(x="", y=f"Cost for one model year of {fleet:,} vehicles ($ million)",
+                title="The cheapest parts are not the cheapest choice: recall risk decides",
+                subtitle="Bars: estimate; black line: total with every part at its 2.5th-97.5th percentile rate")
+         + theme_taser(8.5, 3.8, "x"))
+    return save(p, path)
+
+
+def fr_fin_recall(curve, path, k, fleet):
+    """Financial F2 (feedback A9): chance of at least one recall vs operating temperature for each choice:
+    estimate (line) and the 2.5th-97.5th percentile band."""
+    order = list(dict.fromkeys(curve["choice"]))
+    d = curve.assign(est=100 * curve["p_any_recall_estimate"], lo=100 * curve["p_any_recall_lower"],
+                     hi=100 * curve["p_any_recall_upper"])
+    d["choice"] = pd.Categorical(d["choice"], categories=order, ordered=True)
+    cols = [BLUE, "#1baf7a", ORANGE][:len(order)]
+    p = (ggplot(d, aes(x="temperature_c", color="choice", fill="choice"))
+         + geom_ribbon(aes(ymin="lo", ymax="hi"), alpha=0.2, color="none")
+         + geom_line(aes(y="est"), size=1.2)
+         + facet_wrap("~choice", ncol=3)
+         + scale_y_continuous(limits=(0, 100))
+         + scale_color_manual(values=cols, limits=order) + scale_fill_manual(values=cols, limits=order)
+         + labs(x="Operating temperature (C)", y="Chance of at least one recall, %",
+                title="The recommended choice stays recall-free up to about 60 C; the price-only choice up to about 45 C",
+                subtitle=f"{fleet:,} vehicles, 2,920 h; recall at {k} field failures of one part type\n"
+                         "Line: estimate; band: every part at its 2.5th-97.5th percentile rate")
+         + theme_taser(9.5, 4.2, "y") + theme(legend_position="none"))
     return save(p, path)
 
 

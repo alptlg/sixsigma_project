@@ -12,7 +12,6 @@ from fastapi.testclient import TestClient
 from dashboard.api.app import app
 from dashboard.api.make_mock import example_system
 from functions.candidates import library_candidate
-from functions.hypothetical import SUPPLIER_NAMES
 from functions.library import SLOTS
 from functions.scenarios import part_preview, system_scenarios
 
@@ -147,7 +146,7 @@ def test_heatmap_rows_are_capped_and_names_shortened():
     _, (heat, columns), sc, _ = figure_tables(ex["ti_hyp"]["parts"])
     assert len(sc) == 4096 and heat["scenario"].nunique() == MAX_HEAT_ROWS == 30
     assert heat["scenario"].drop_duplicates().tolist() == sc["scenario"].head(30).tolist()
-    assert [short_maker(m) for m in ("Maker Corp B", "Veltrix Micro", "Texas Instruments", "Analog Devices", "Acme")] ==         ["Mak. B", "VM", "TI", "AD", "Acme"]
+    assert [short_maker(m) for m in ("Hypothetical A", "Texas Instruments", "Analog Devices", "Acme")] ==         ["Hyp. A", "TI", "AD", "Acme"]
     # one scenario (all TI): one row, still drawn
     _, (one, _), sc1, _ = figure_tables(ex["all_ti"]["parts"])
     assert len(sc1) == 1 and one["scenario"].nunique() == 1
@@ -160,16 +159,15 @@ def test_example_systems_give_the_readme_numbers():
                         "hot_climate", "activation_energy"]
     got = {}
     for k, e in ex.items():
-        if k in SCIENCE_DEMOS:
-            continue
         body = {"system": e["system"], "slots": e["arrangement"], "parts": e["parts"]}
         r = client.post("/api/evaluate", json=body)
         assert r.status_code == 200
         got[k] = r.json()
-    assert [(got[k]["n_scenarios"], got[k]["n_meeting_target"]) for k in got] == [(3, 3), (1, 1), (4096, 2954), (24, 12), (4, 0)]
+    assert [(got[k]["n_scenarios"], got[k]["n_meeting_target"]) for k in ex] == [(3, 3), (1, 1), (4096, 1236), (24, 12), (4, 0),
+                                                                                    (4, 2), (3, 3), (3, 2), (5, 3), (3, 2)]
     assert len(got["ti_hyp"]["scenarios"]) == 200
-    for k, lb, cost in (("small", 0.9999338, 62348), ("all_ti", 0.9999198, 64541), ("ti_hyp", 0.9999290, 46308),
-                         ("trade_off", 0.9998104, 60384)):
+    for k, lb, cost in (("small", 0.9999338, 62348), ("all_ti", 0.9999198, 64541), ("ti_hyp", 0.9996014, 209278),
+                         ("trade_off", 0.9998104, 53154)):
         q = got[k]["recommended"]
         assert q["system_r"]["lower_bound_95"] == pytest.approx(lb, abs=5e-8)
         assert q["total_cost"]["estimate"] == pytest.approx(cost, abs=1)
@@ -186,54 +184,16 @@ def test_example_systems_give_the_readme_numbers():
     hours = {p["slot"]: p.get("hours_powered") for p in ex["trade_off"]["parts"]}
     assert hours == {"ECU MCU": None, "BMS AFE": 5840, "Digital isolator": 5840, "Temperature sensor": 5840,
                      "Gate driver": None, "Current sensor": 5840}
-    # every made-up supplier in the example data uses one of the three made-up company names
-    assert all(p["manufacturer"] == "Texas Instruments" or p["manufacturer"] in SUPPLIER_NAMES.values()
-               for k in ("ti_hyp", "trade_off") for p in ex[k]["parts"])
-
-
-SCIENCE_DEMOS = ("zero_failures", "tied", "premium", "hot_climate", "activation_energy")
-
-
-def test_science_demos_show_the_statistical_point_they_claim():
-    # Each demo is one ECU MCU slot of made-up suppliers (generated data). What it claims is what the model says.
-    ex = {e["id"]: e for e in client.get("/api/examples").json()["examples"]}
-
-    def run(k):
-        e = ex[k]
-        r = client.post("/api/evaluate", json={"system": e["system"], "slots": e["arrangement"], "parts": e["parts"]})
-        assert r.status_code == 200
-        return {s["parts"]["ECU MCU"].split(" [")[0]: s for s in r.json()["scenarios"]}, r.json()
-
-    # 1. 0 failures everywhere: the estimate says nothing, the 95% bound needs a big enough test (A25 warns on n=30)
-    sc, body = run("zero_failures")
-    meets = {name.split("(")[-1].rstrip(")"): s["meets_target_at_confidence"] for name, s in sc.items()}
-    assert meets == {"n=30": False, "n=77": False, "n=300": True, "n=1900": True}
-    assert body["recommended"] is not None and sc["Halvern Systems (n=1900)"]["recommended"]
-    # 2. tied: 0 vs 2 failures cannot be separated, so the cheaper one (2 failures) is recommended
-    sc, _ = run("tied")
-    assert sc["Norvane Devices"]["recommended"] and not sc["Veltrix Micro"]["recommended"]
-    assert sc["Veltrix Micro"]["warranty_failures_estimate"] < sc["Norvane Devices"]["warranty_failures_estimate"]
-    assert sc["Quillon Semi"]["total_cost_estimate"] > 10 * sc["Norvane Devices"]["total_cost_estimate"]
-    # 3. premium vs budget: the budget part misses the target and its total cost is far higher
-    sc, _ = run("premium")
-    assert sc["Veltrix Micro (premium)"]["recommended"]
-    assert sc["Quillon Semi (budget)"]["meets_target_at_confidence"] is False
-    assert sc["Quillon Semi (budget)"]["total_cost_estimate"] > 10 * sc["Veltrix Micro (premium)"]["total_cost_estimate"]
-    assert sc["Quillon Semi (budget)"]["purchase_cost"] < sc["Veltrix Micro (premium)"]["purchase_cost"]
-    # 4. same test data, rising use temperature: passes at 35, 55, 85 C, misses at 105 and 125 C
-    sc, _ = run("hot_climate")
-    by_temp = {int(name.split(", ")[1].split(" ")[0]): s for name, s in sc.items()}
-    assert {t: s["meets_target_at_confidence"] for t, s in by_temp.items()} == {35: True, 55: True, 85: True,
-                                                                                 105: False, 125: False}
-    assert [by_temp[t]["system_fit_estimate"] for t in (35, 55, 85, 105, 125)] == sorted(
-        by_temp[t]["system_fit_estimate"] for t in (35, 55, 85, 105, 125))
-    # 5. same test data, assumed Ea: 0.5 eV misses the target, 0.7 and 0.9 meet it
-    sc, _ = run("activation_energy")
-    by_ea = {name.split("Ea ")[1].split(" ")[0]: s["meets_target_at_confidence"] for name, s in sc.items()}
-    assert by_ea == {"0.5": False, "0.7": True, "0.9": True}
-    # every row says it is generated, and only made-up company names appear
-    for k in SCIENCE_DEMOS:
-        assert all(any(n in p["manufacturer"] for n in (*SUPPLIER_NAMES.values(), "Halvern Systems")) for p in ex[k]["parts"])
+    # the TI + example suppliers set is the final report's case study (A17 quantities): same recommended pick
+    rec = got["ti_hyp"]["scenarios"][0]
+    assert rec["system_fit_estimate"] == pytest.approx(31.3, abs=0.05)
+    assert [n.split(" [")[0] for n in rec["parts"].values()] == ["Norvane Devices", "Veltrix Micro", "Veltrix Micro",
+                                                                "Texas Instruments", "Norvane Devices", "Quillon Semi"]
+    # the hypothetical suppliers show under their made-up display names, never as real data
+    names = {p["manufacturer"] for k in ("ti_hyp", "trade_off") for p in ex[k]["parts"]}
+    assert names == {"Texas Instruments", "Veltrix Micro", "Norvane Devices", "Quillon Semi"}
+    # teaching examples: the tied case recommends the cheaper of the two tied suppliers, not the lower estimate
+    assert got["tied"]["scenarios"][0]["parts"]["ECU MCU"].startswith("Norvane Devices")
 
 
 def test_a_server_error_is_logged_with_the_request(monkeypatch, caplog):

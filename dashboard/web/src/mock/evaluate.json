@@ -135,7 +135,7 @@
    "reliability_tier": 1,
    "reliability_verdict": "only candidate in this slot",
    "warranty_failures_estimate": 0.003738282750745517,
-   "total_cost_estimate": 17351.943912470175
+   "total_cost_estimate": 17351.943912470153
   },
   {
    "slot": "Digital isolator",
@@ -189,7 +189,7 @@
    "reliability_tier": 1,
    "reliability_verdict": "not enough test data to rank against the others",
    "warranty_failures_estimate": 0.00815940861693557,
-   "total_cost_estimate": 6024.251840229093
+   "total_cost_estimate": 6024.251840156086
   },
   {
    "slot": "ECU MCU",
@@ -216,7 +216,7 @@
    "reliability_tier": 1,
    "reliability_verdict": "not enough test data to rank against the others",
    "warranty_failures_estimate": 0.01371942922675081,
-   "total_cost_estimate": 8218.11342476014
+   "total_cost_estimate": 8218.113411324408
   },
   {
    "slot": "ECU MCU",
@@ -243,7 +243,7 @@
    "reliability_tier": 1,
    "reliability_verdict": "not enough test data to rank against the others",
    "warranty_failures_estimate": 0.11953058024586075,
-   "total_cost_estimate": 402353.1695393295
+   "total_cost_estimate": 402306.3361415226
   },
   {
    "slot": "Gate driver",
@@ -321,9 +321,9 @@
    "warranty_failures_lower": 0.00020657916210975458,
    "warranty_failures_upper": 0.07935642097078865,
    "purchase_cost": 62340.0,
-   "total_cost_estimate": 62347.852486792886,
+   "total_cost_estimate": 62347.85248671986,
    "total_cost_lower": 62340.10742116428,
-   "total_cost_upper": 71862.18909633264,
+   "total_cost_upper": 71861.75876647113,
    "parts": {
     "ECU MCU": "Norvane Devices [ECU MCU]",
     "BMS AFE": "Texas Instruments [BMS AFE]",
@@ -351,9 +351,9 @@
    "warranty_failures_lower": 0.0,
    "warranty_failures_upper": 0.10690667107471352,
    "purchase_cost": 64530.0,
-   "total_cost_estimate": 64541.714071323935,
+   "total_cost_estimate": 64541.71405788819,
    "total_cost_lower": 64530.0,
-   "total_cost_upper": 169290.76403806746,
+   "total_cost_upper": 169283.12071123353,
    "parts": {
     "ECU MCU": "Texas Instruments [ECU MCU]",
     "BMS AFE": "Texas Instruments [BMS AFE]",
@@ -381,9 +381,9 @@
    "warranty_failures_lower": 0.0030264285785230882,
    "warranty_failures_upper": 0.6996747558855043,
    "purchase_cost": 66800.0,
-   "total_cost_estimate": 458676.7701858933,
+   "total_cost_estimate": 458629.93678808643,
    "total_cost_lower": 66801.5737435626,
-   "total_cost_upper": 587189.0062330953,
+   "total_cost_upper": 586842.789854834,
    "parts": {
     "ECU MCU": "Veltrix Micro [ECU MCU]",
     "BMS AFE": "Texas Instruments [BMS AFE]",
@@ -526,7 +526,7 @@
    "system_r_estimate": 0.9999854711548958,
    "system_r_lower_bound": 0.999933766346713,
    "meets_target_at_confidence": true,
-   "total_cost_estimate": 62347.852486792886
+   "total_cost_estimate": 62347.85248671986
   },
   {
    "scenario": 2,
@@ -659,7 +659,7 @@
    "system_r_estimate": 0.9999799111697004,
    "system_r_lower_bound": 0.9999131804157823,
    "meets_target_at_confidence": true,
-   "total_cost_estimate": 64541.714071323935
+   "total_cost_estimate": 64541.71405788819
   },
   {
    "scenario": 3,
@@ -792,7 +792,7 @@
    "system_r_estimate": 0.9998741006926443,
    "system_r_lower_bound": 0.9994055774089462,
    "meets_target_at_confidence": true,
-   "total_cost_estimate": 458676.7701858933
+   "total_cost_estimate": 458629.93678808643
   }
  ],
  "recommended": {
@@ -813,9 +813,9 @@
    "upper": 0.07935642097078865
   },
   "total_cost": {
-   "estimate": 62347.852486792886,
+   "estimate": 62347.85248671986,
    "lower": 62340.10742116428,
-   "upper": 71862.18909633264
+   "upper": 71861.75876647113
   },
   "purchase_cost": 62340.0,
   "warranty_cost": {
@@ -824,12 +824,12 @@
    "upper": 42.801677129281344
   },
   "recall_cost": {
-   "estimate": 0.008953254032599552,
-   "lower": 1.990444384301128e-18,
-   "upper": 9479.387419203355
+   "estimate": 0.008953181003772962,
+   "lower": 1.9904439731167947e-18,
+   "upper": 9478.95708934185
   }
  },
- "cost_difference_to_next": 2193.8615845310487,
+ "cost_difference_to_next": 2193.8615711683306,
  "curves": [
   {
    "scenario": 1,

@@ -1,6 +1,6 @@
 import { useEffect, useReducer, useRef, useState } from 'react'
 import { API_COMMAND, MOCK, evaluate, figures as getFigures, getExamples, getLibrary, preview as getPreview } from './api.js'
-import { evaluateRequest, initialState, load, reducer, save } from './state.js'
+import { evaluateRequest, initialState, reducer } from './state.js'
 import SystemPanel from './components/SystemPanel.jsx'
 import PartForm from './components/PartForm.jsx'
 import PartsList from './components/PartsList.jsx'
@@ -9,22 +9,25 @@ import Summary from './components/Summary.jsx'
 import Circuits from './components/Circuits.jsx'
 import ScenarioTable from './components/ScenarioTable.jsx'
 import Figures from './components/Figures.jsx'
+import Export from './components/Export.jsx'
 
-const THEME_KEY = 'taser-ev-theme'
+// light only (2026-12-13): the figures are drawn in the light theme
+const THEME = 'light'
 const SERVER_FAULT = 'server-fault'
 
 export default function App() {
   const [library, setLibrary] = useState(null)
-  const [state, dispatch] = useReducer(reducer, null, () => load() ?? initialState())
+  const [state, dispatch] = useReducer(reducer, null, () => initialState())   // blank on open (2026-12-14)
   const [results, setResults] = useState(null)
   const [preview, setPreview] = useState(null)
   const [busy, setBusy] = useState(false)
   const [apiError, setApiError] = useState(null)
-  const [theme, setTheme] = useState(() => localStorage.getItem(THEME_KEY) ?? 'dark')
   const latest = useRef(0)
   const [figs, setFigs] = useState(null)
   const latestFig = useRef(0)
   const [examples, setExamples] = useState([])
+  const [tab, setTab] = useState('simulator')
+  const [exporting, setExporting] = useState(false)
 
   const loadLibrary = () => getLibrary().then((l) => { setLibrary(l); setApiError(null) }).catch((e) => setApiError(e.message))
   useEffect(() => { loadLibrary() }, [])
@@ -33,11 +36,6 @@ export default function App() {
     const example = examples.find((e) => e.id === id)
     if (example) dispatch({ type: 'loadExample', example })
   }
-  useEffect(() => { save(state) }, [state])
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme
-    localStorage.setItem(THEME_KEY, theme)
-  }, [theme])
 
   // results for the submitted parts: refetched whenever the system, the parts or the wiring change; the
   // newest request wins
@@ -58,11 +56,11 @@ export default function App() {
     if (!state.parts.length) { setFigs(null); return }
     const n = ++latestFig.current
     setFigs((f) => ({ ...(f ?? {}), loading: true }))
-    const t = setTimeout(() => getFigures(JSON.parse(request), theme)
+    const t = setTimeout(() => getFigures(JSON.parse(request), THEME)
       .then((f) => { if (n === latestFig.current) setFigs(f) })
       .catch((e) => { if (n === latestFig.current) setFigs({ error: e.message }) }), 400)
     return () => clearTimeout(t)
-  }, [request, theme])
+  }, [request])
 
   // the draft part's own numbers while its knobs move (debounced)
   const draftKey = JSON.stringify([state.draft.slot, state.draft.values, state.system])
@@ -90,9 +88,8 @@ export default function App() {
   const knobs = { ...library.system_knobs }
   return (
     <>
-      <header className="top">
+      <header className="topbar">
         <div className="brand">
-          {/* logo: black car with a white T on its body, in a green circle */}
           <svg className="logo" viewBox="0 0 48 48" aria-hidden="true">
             <circle cx="24" cy="24" r="23" fill="#2fa04f" />
             <path d="M8 30v-5c0-2 1.2-2.8 3-3.2l4-.9 4.2-5.2c.8-1 1.8-1.4 3-1.4h8.6c1.2 0 2.2.4 3 1.4l4 5.2 3.2.9c1.8.4 2.9 1.2 2.9 3.2v5c0 .8-.6 1.4-1.4 1.4H9.4c-.8 0-1.4-.6-1.4-1.4z" fill="#000" />
@@ -101,29 +98,42 @@ export default function App() {
             <rect x="12.5" y="11" width="24" height="4.6" fill="#fff" />
             <rect x="22.2" y="11" width="4.6" height="26" fill="#fff" />
           </svg>
-          <div><h1>TASER<span className="ev">-EV</span></h1><p>Reliability simulator for EV electronics suppliers</p></div>
+          <h1>TASER<span className="ev">-EV</span></h1>
         </div>
+        <nav className="nav" aria-label="Sections">
+          {[['simulator', 'Simulator'], ['about', 'About']].map(([id, label]) => (
+            <button key={id} type="button" className={tab === id ? 'on' : ''} aria-current={tab === id ? 'page' : undefined}
+              onClick={() => setTab(id)}>{label}</button>))}
+        </nav>
         <div className="top-actions">
           {MOCK && <span className="tag" title="Results are the example system's saved numbers (VITE_MOCK=1)">mock results</span>}
           <label className="example-pick">
             <span className="sr-only">Load an example system</span>
-            <select value="" onChange={(e) => loadExample(e.target.value)} disabled={!examples.length}>
+            <select value="" onChange={(e) => { loadExample(e.target.value); setTab('simulator') }} disabled={!examples.length}>
               <option value="">Load example…</option>
               {examples.map((e) => <option key={e.id} value={e.id} title={e.description}>{e.title}</option>)}
             </select>
           </label>
-          <button type="button" onClick={() => dispatch({ type: 'clear' })} disabled={!state.parts.length}>Clear</button>
-          <button type="button" className="theme" aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
-            onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? '☀ Light' : '☾ Dark'}</button>
+          <button type="button" onClick={() => setExporting(true)} disabled={!shown || MOCK}
+            title={shown ? 'Download the results as Excel or PDF' : 'Add parts first'}>Export</button>
+          <button type="button" className="clear" onClick={() => { dispatch({ type: 'clear' }); setTab('simulator') }}
+            disabled={!state.parts.length && !state.draft.slot}>Clear</button>
         </div>
       </header>
+      <Export open={exporting} onClose={() => setExporting(false)} request={JSON.parse(request)} />
+      <div className="main">
+        <header className="page-head">
+          <p className="crumb">TASER-EV / {tab === 'about' ? 'About' : 'Simulator'}</p>
+          <h2 className="page-title">{tab === 'about' ? 'About TASER-EV' : 'Reliability simulator'}</h2>
+          <p className="page-sub">{tab === 'about' ? 'What it does, how to use it and who built it.' : 'For EV electronics suppliers'}</p>
+        </header>
 
+      {tab === 'about' ? <main className="about-page"><About /></main> : (
       <main className="layout">
         <aside className="inputs">
           <SystemPanel system={state.system} knobs={knobs} dispatch={dispatch} />
           <PartForm library={library} missionHours={state.system.mission_hours} draft={state.draft} editing={state.editingId != null} preview={preview} mock={MOCK} dispatch={dispatch} />
           <PartsList slots={slots} parts={state.parts} arrangement={state.arrangement} results={results} dispatch={dispatch} />
-          <About />
         </aside>
         <section className="results" aria-busy={busy}>
           {!state.parts.length ? (
@@ -154,8 +164,8 @@ export default function App() {
             </>
           )}
         </section>
-      </main>
-      <footer className="foot">TASER-EV · SYSEN 5300 · Cornell</footer>
+      </main>)}
+      </div>
     </>
   )
 }

@@ -163,16 +163,16 @@ recalled vehicle (NADA), with $205 (Ford door latch, not an electronics recall) 
   120,000 mi; 2 FRU diagnosis allowance), and Toyota H0U (2016 Prius inverter assembly replacement,
   6 vehicles, https://static.nhtsa.gov/odi/rcl/2017/RCMN-17V658-6685.pdf). The Federal Register $74.66/h
   is engineering labour (fits the charter's evaluation-time goal, not a dealer repair).
-- Proposed assumption, built like a dealer claim (module swap: ECU, inverter control board, BMS board):
+- Used in the final report (sourced 2026-12-12; one cost, the low/high cases were dropped):
 
-  | Item | Low | Base | High | Source |
-  |---|---|---|---|---|
-  | Labour per vehicle (diagnose + replace module) | 0.5 h | 1.5 h | 3 h | team assumption (BMW allowance, module swaps above) |
-  | Dealer labour rate | $124/h | $146/h | $167/h | 2025 dealer effective labour rate benchmarks (Reynolds and Reynolds, via https://dev.to/anna_gss_291a733b377bc492/elr-benchmarks-for-automotive-dealerships-in-2026-5f9m); warranty labour reimbursed at retail rate in most states (https://virginia-auto-dealer.thenewslinkgroup.org/maximize-your-dealerships-warranty-service-reimbursements/) |
-  | Replacement module | $50 | $300 | $300 | automotive ECU at volume $50-300 (vendor estimate, https://vxlabs.ai/resources/vehicle-cybersecurity-recall-cost/) |
-  | Cost per recalled vehicle | ~$110 | ~$520 | ~$800 | |
+  | Item | Value | Source |
+  |---|---|---|
+  | Labour per vehicle (diagnose + replace module) | 1.5 h | inside 0.5 h (software only) to 2.7–2.9 h (inverter or steering-unit swap) in Toyota NHTSA 17V-658, 18V-684 and Mercedes-Benz 16V-899 dealer letters |
+  | Dealer labour rate | $146/h | inside $124 (rural) to $167/h (major urban), Reynolds and Reynolds, Fixed Operations Golden Metrics 2025, p. 6 |
+  | Replacement module | $300 | an estimate for a typical electronic module; individual Toyota module list prices are in report refs [55]–[58] (ToyotaPartsDeal MSRP, 2026-12-12); not listed in the report text |
+  | Cost per repair and per recalled vehicle | ~$520 | check: BMW 2024 brake control-unit (IBS) recall, over 1.5 million vehicles, "a high three-digit million" euros ≈ €470–670 per vehicle (BMW Group, 10 Sept 2024) |
 
-  The ~$520 base agrees with NADA's $440 and AlixPartners' ~$500 averages; cite those as a check.
+  All links: `reports/final_report/change_notes.md`, "Cost sources".
 - Also consider a lower recall trigger (k = 5 instead of 10): the electronics recalls above covered only
   6 and 70 vehicles, so recalls follow a found safety defect, not many field failures.
 - To implement: RECALL_COST in analysis/rough_draft/case_study.py and A19, rerun 02_financial_impacts.py,

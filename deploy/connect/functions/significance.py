@@ -65,6 +65,21 @@ def two_rate_test(f1, d1, f2, d2):
             "p_two_sided": float(stats.binomtest(f2, total, share).pvalue)}
 
 
+# lrt_two_rates(): E40, likelihood ratio test that two Poisson failure rates are equal (cross-check of E21).
+# G = 2 * sum f_i ln(f_i / e_i), e_i = (f1 + f2) * D_i / (D1 + D2) (0 ln 0 = 0); under H0, G ~ chi2(1).
+# Large-sample and two-sided only, so E21 stays the decision; with no failures at all G = 0 and p = 1.
+def lrt_two_rates(f1, d1, f2, d2):
+    total = f1 + f2
+    if total == 0:
+        return {"g": 0.0, "p_value": 1.0}
+    g = 0.0
+    for f, d in ((f1, d1), (f2, d2)):
+        if f > 0:
+            g += f * np.log(f / (total * d / (d1 + d2)))
+    g = max(2.0 * g, 0.0)
+    return {"g": float(g), "p_value": float(stats.chi2.sf(g, 1))}
+
+
 # one_sample_t(): one-sample t-test of H0: mean = mu0, with the (1 - alpha) CI of the mean
 def one_sample_t(x, mu0=0.0, alpha=0.05):
     x = np.asarray(x, dtype=float)

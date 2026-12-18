@@ -45,7 +45,9 @@ def test_recall_risk_known_answer_two_slots():
         assert mus[name] == pytest.approx(100_000 * (1 - math.exp(-q * sel.lam[name]["estimate"] * 2920)))
     ps = [poisson.sf(4, mus["gd"]), poisson.sf(4, mus["iso"])]
     assert out["p_any_recall"] == pytest.approx(1 - (1 - ps[0]) * (1 - ps[1]))
-    assert out["expected_recall_cost"] == pytest.approx(sum(ps) * 100_000 * 440.0)
+    # each recall skips the vehicles already repaired under warranty, share F = mu / N (2026-12-12)
+    assert out["expected_recall_cost"] == pytest.approx(
+        sum(p * (1 - mus[n] / 100_000) for p, n in zip(ps, ("gd", "iso"))) * 100_000 * 440.0)
 
 
 def test_recall_risk_rises_with_failure_rate_and_bounds_order():
@@ -55,9 +57,15 @@ def test_recall_risk_rises_with_failure_rate_and_bounds_order():
     big = recall_risk(sel, ["big"], 3, 440.0, 1_000_000)
     small = recall_risk(sel, ["small"], 3, 440.0, 1_000_000)
     assert small["p_any_recall"] > big["p_any_recall"]
-    lo, est, hi = (recall_risk(sel, ["small"], 3, 440.0, 1_000_000, case=c)["expected_recall_cost"]
-                   for c in ("lower", "estimate", "upper"))
-    assert lo == 0.0 and lo < est < hi
+    out = {c: recall_risk(sel, ["small"], 3, 440.0, 1_000_000, case=c) for c in ("lower", "estimate", "upper")}
+    assert out["lower"]["p_any_recall"] == 0.0 and out["lower"]["expected_recall_cost"] == 0.0
+    assert out["lower"]["p_any_recall"] < out["estimate"]["p_any_recall"] <= out["upper"]["p_any_recall"]
+    # once a recall is certain, a higher rate leaves fewer unrepaired vehicles to recall (each vehicle is repaired
+    # once, 2026-12-12), so the recall cost alone need not rise; recall + warranty repairs at the same cost does
+    def recall_plus_warranty(c):
+        f = out[c]["expected_field_failures"]
+        return out[c]["expected_recall_cost"] + f * 440.0
+    assert recall_plus_warranty("estimate") < recall_plus_warranty("upper")
 
 
 def test_combination_costs_use_quantities():

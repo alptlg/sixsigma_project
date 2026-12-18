@@ -486,3 +486,43 @@ button.theme { min-width: 84px; }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   :root[data-theme='dark'] .panel, :root[data-theme='dark'] .topbar, :root[data-theme='dark'] .about section { background: #1f1f23; }
 }
+
+/* home page: the EV with its six parts (EVCar.jsx). Colors from the theme variables, so both themes work. */
+.ev-panel { padding: 20px 24px 22px; }
+.ev-panel h2 { font-size: 20px; margin-bottom: 4px; }
+.ev-hint { margin: 0 0 6px; }
+.ev-svg { width: 100%; max-width: 920px; height: auto; display: block; margin: 0 auto; overflow: visible; }
+.ev-road { stroke: var(--line-strong); stroke-width: 3; stroke-dasharray: 34 26; animation: ev-road 1.1s linear infinite; }
+@keyframes ev-road { to { stroke-dashoffset: -60; } }
+.ev-body { fill: var(--accent-soft); stroke: var(--text); stroke-width: 2.5; stroke-linejoin: round; }
+.ev-glass { fill: var(--line); stroke: var(--line-strong); stroke-width: 1.5; }
+.ev-battery { fill: var(--ok-soft); stroke: var(--ok); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.ev-inverter { fill: var(--warn-soft); stroke: var(--warn); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.ev-wire { fill: none; stroke: var(--brand-ink); stroke-width: 2.5; stroke-dasharray: 7 7; animation: ev-flow 0.8s linear infinite; }
+@keyframes ev-flow { to { stroke-dashoffset: -14; } }
+.ev-tire { fill: #1c1c1f; stroke: var(--text); stroke-width: 2; }
+.ev-rim { fill: #d6d6da; stroke: #8d8d95; stroke-width: 1.5; }
+.ev-spoke { stroke: #8d8d95; stroke-width: 3; stroke-linecap: round; }
+.ev-hub { fill: #55555c; }
+.ev-spin { animation: ev-spin 1.6s linear infinite; }
+@keyframes ev-spin { to { transform: rotate(360deg); } }
+.ev-marker { cursor: pointer; outline: none; }
+.ev-dot { fill: var(--brand-ink); stroke: #fff; stroke-width: 2; transition: transform 160ms var(--ease-out); transform-box: fill-box; transform-origin: center; }
+.ev-num { fill: #fff; font: 600 15px var(--f-ui); pointer-events: none; }
+.ev-pulse { fill: none; stroke: var(--brand-ink); stroke-width: 2; transform-box: fill-box; transform-origin: center; animation: ev-pulse 2.2s ease-out infinite; }
+@keyframes ev-pulse { from { transform: scale(1); opacity: 0.8; } to { transform: scale(2); opacity: 0; } }
+.ev-marker:hover .ev-dot, .ev-marker:focus-visible .ev-dot { transform: scale(1.18); }
+.ev-marker:focus-visible .ev-dot { stroke: var(--text); }
+.ev-marker.on .ev-dot { fill: var(--text); stroke: var(--brand-ink); stroke-width: 3; transform: scale(1.22); }
+.ev-marker.on .ev-num { fill: var(--bg); }
+.ev-marker.on .ev-pulse { animation: none; opacity: 0; }
+.ev-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 12px 0 14px; }
+.ev-chips button.on { background: var(--text); color: var(--bg); border-color: var(--text); }
+.ev-chip-n { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; margin-right: 8px; font-size: 12px;
+  background: var(--brand-ink); color: #fff; }
+.ev-card { min-height: 86px; border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px; background: var(--panel-2); }
+.ev-card strong { font-size: 18px; margin-right: 10px; }
+.ev-abbr { color: var(--dim); font-size: 14px; }
+.ev-card p { margin: 6px 0 0; font-size: 16px; max-width: 80ch; }
+:root[data-theme='dark'] .ev-body { fill: rgba(255, 255, 255, 0.07); }
+:root[data-theme='dark'] .ev-chips button.on { background: var(--text); color: var(--bg); }

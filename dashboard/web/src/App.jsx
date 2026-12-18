@@ -10,6 +10,7 @@ import Circuits from './components/Circuits.jsx'
 import ScenarioTable from './components/ScenarioTable.jsx'
 import Figures from './components/Figures.jsx'
 import Export from './components/Export.jsx'
+import EVCar from './components/EVCar.jsx'
 
 // the server draws the figures on a light surface in either page theme (2026-12-13), so they are always asked for as 'light'
 const THEME = 'light'
@@ -145,6 +146,7 @@ export default function App() {
         </aside>
         <section className="results" aria-busy={busy}>
           {!state.parts.length ? (
+            <>
             <div className="panel empty-state">
               <svg viewBox="0 0 400 60" aria-hidden="true"><line x1="10" x2="390" y1="30" y2="30" className="wire" /><circle cx="12" cy="30" r="4" className="terminal" /><circle cx="388" cy="30" r="4" className="terminal" /></svg>
               <h2>Add a part or load an example</h2>
@@ -156,6 +158,8 @@ export default function App() {
                 ))}
               </div>
             </div>
+            <EVCar />
+            </>
           ) : (
             <>
               {MOCK && <p className="mock-note" role="note">Mock mode: these results are the example system's saved
